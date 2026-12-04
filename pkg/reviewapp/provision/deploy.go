@@ -229,12 +229,11 @@ func (c *Controller) provision(ctx context.Context, t *tracked, m *state.Manifes
 		return err
 	}
 
-	// A deploy always leaves the review app running, so a sleeping one wakes.
-	desired := int32(1)
 	t.Config = map[string]state.Env{}
+	var specs []serviceSpec
 	var services []string
 	for _, unit := range sortedKeys(m.Units) {
-		run.step = "deploy " + unit
+		run.step = "create the service for " + unit
 		spec := m.Units[unit]
 		def, err := c.unitTaskDefinition(ctx, pr, unit, m.Images[unit], spec)
 		if err != nil {
@@ -246,7 +245,7 @@ func (c *Controller) provision(ctx context.Context, t *tracked, m *state.Manifes
 		}
 		t.Resources.TaskDefinitions = appendUnique(t.Resources.TaskDefinitions, aws.ToString(def.Family))
 
-		svc := serviceSpec{PR: pr, Unit: unit, TaskDef: defARN, Namespace: ns, Ports: spec.Ports, Desired: desired}
+		svc := serviceSpec{PR: pr, Unit: unit, TaskDef: defARN, Namespace: ns, Ports: spec.Ports}
 		if route, public := c.Blueprint.Routes[unit]; public {
 			svc.TGARN = tgs[unit]
 			svc.Route = &route
@@ -255,10 +254,19 @@ func (c *Controller) provision(ctx context.Context, t *tracked, m *state.Manifes
 		if err != nil {
 			return err
 		}
+		specs = append(specs, svc)
 		services = append(services, name)
 		t.Resources.Services = appendUnique(t.Resources.Services, name)
 		t.Config[unit] = renderedEnv(def.ContainerDefinitions[0].Environment, spec.Secrets)
 		if err := c.save(ctx, t); err != nil {
+			return err
+		}
+	}
+
+	// A deploy always leaves the review app running, so a sleeping one wakes.
+	for _, svc := range specs {
+		run.step = "deploy " + svc.Unit
+		if err := c.startService(ctx, svc, 1); err != nil {
 			return err
 		}
 	}
