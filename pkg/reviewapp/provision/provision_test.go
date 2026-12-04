@@ -91,6 +91,16 @@ func TestDeployCreatesTheReviewApp(t *testing.T) {
 			t.Fatalf("%s started tasks before every service existed", aws.ToString(in.ServiceName))
 		}
 	}
+	if i := slices.IndexFunc(h.aws.serviceOps, func(op string) bool { return strings.HasPrefix(op, "update ") }); i >= 0 {
+		if slices.ContainsFunc(h.aws.serviceOps[i:], func(op string) bool { return strings.HasPrefix(op, "create ") }) {
+			t.Fatalf("a service started before every service existed: %v", h.aws.serviceOps)
+		}
+	}
+	for _, in := range h.aws.updates {
+		if !in.ForceNewDeployment {
+			t.Fatalf("%s started without a new deployment", aws.ToString(in.Service))
+		}
+	}
 	for name, svc := range h.aws.services {
 		if svc.DesiredCount != 1 {
 			t.Fatalf("%s desired = %d", name, svc.DesiredCount)

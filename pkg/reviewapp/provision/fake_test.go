@@ -51,6 +51,7 @@ type fakeAWS struct {
 	services   map[string]*ecstypes.Service
 	created    []*awsecs.CreateServiceInput
 	updates    []*awsecs.UpdateServiceInput
+	serviceOps []string // "create <name>" or "update <name>", in call order
 	tasks      map[string]*awsecs.RunTaskInput
 	taskExit   func(in *awsecs.RunTaskInput) int32
 	runs       [][]string // container command of each RunTask
@@ -168,6 +169,7 @@ func (f *fakeAWS) CreateService(_ context.Context, in *awsecs.CreateServiceInput
 	defer f.mu.Unlock()
 	name := aws.ToString(in.ServiceName)
 	f.created = append(f.created, in)
+	f.serviceOps = append(f.serviceOps, "create "+name)
 	f.services[name] = &ecstypes.Service{
 		ServiceName: in.ServiceName, Status: aws.String("ACTIVE"),
 		DesiredCount: aws.ToInt32(in.DesiredCount), RunningCount: aws.ToInt32(in.DesiredCount),
@@ -180,6 +182,7 @@ func (f *fakeAWS) UpdateService(_ context.Context, in *awsecs.UpdateServiceInput
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.updates = append(f.updates, in)
+	f.serviceOps = append(f.serviceOps, "update "+aws.ToString(in.Service))
 	s, ok := f.services[aws.ToString(in.Service)]
 	if !ok {
 		return nil, fmt.Errorf("ServiceNotFoundException")

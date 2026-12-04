@@ -361,15 +361,16 @@ func (c *Controller) ensureService(ctx context.Context, s serviceSpec) (string, 
 	return name, nil
 }
 
-// startService points the unit's service at its task definition and sets its
-// desired count.
+// startService starts a new deployment of the unit's service on its task
+// definition, with the desired count.
 func (c *Controller) startService(ctx context.Context, s serviceSpec, desired int32) error {
 	name := reviewapp.Service(s.PR, s.Unit)
 	_, err := c.ECS.UpdateService(ctx, &awsecs.UpdateServiceInput{
-		Cluster:        aws.String(c.Infra.Cluster.ARN),
-		Service:        aws.String(name),
-		TaskDefinition: aws.String(s.TaskDef),
-		DesiredCount:   aws.Int32(desired),
+		Cluster:            aws.String(c.Infra.Cluster.ARN),
+		Service:            aws.String(name),
+		TaskDefinition:     aws.String(s.TaskDef),
+		DesiredCount:       aws.Int32(desired),
+		ForceNewDeployment: true,
 	})
 	if err != nil {
 		return fmt.Errorf("update service %s: %w", name, err)
