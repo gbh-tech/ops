@@ -303,11 +303,10 @@ type serviceSpec struct {
 	Ports     []int
 	TGARN     string
 	Route     *infra.Route
-	Desired   int32
 }
 
-// ensureService creates the unit's service, or points an existing one at the
-// new task definition.
+// ensureService creates the unit's service with no tasks when it does not
+// exist yet. startService then runs it.
 func (c *Controller) ensureService(ctx context.Context, s serviceSpec) (string, error) {
 	name := reviewapp.Service(s.PR, s.Unit)
 	existing, err := c.describeService(ctx, name)
@@ -315,15 +314,6 @@ func (c *Controller) ensureService(ctx context.Context, s serviceSpec) (string, 
 		return "", err
 	}
 	if existing != nil {
-		_, err := c.ECS.UpdateService(ctx, &awsecs.UpdateServiceInput{
-			Cluster:        aws.String(c.Infra.Cluster.ARN),
-			Service:        aws.String(name),
-			TaskDefinition: aws.String(s.TaskDef),
-			DesiredCount:   aws.Int32(s.Desired),
-		})
-		if err != nil {
-			return "", fmt.Errorf("update service %s: %w", name, err)
-		}
 		return name, nil
 	}
 
@@ -346,7 +336,7 @@ func (c *Controller) ensureService(ctx context.Context, s serviceSpec) (string, 
 		Cluster:                     aws.String(c.Infra.Cluster.ARN),
 		ServiceName:                 aws.String(name),
 		TaskDefinition:              aws.String(s.TaskDef),
-		DesiredCount:                aws.Int32(s.Desired),
+		DesiredCount:                aws.Int32(0),
 		LaunchType:                  ecstypes.LaunchTypeFargate,
 		NetworkConfiguration:        network,
 		ServiceConnectConfiguration: connect,
@@ -369,6 +359,22 @@ func (c *Controller) ensureService(ctx context.Context, s serviceSpec) (string, 
 		return "", fmt.Errorf("create service %s: %w", name, err)
 	}
 	return name, nil
+}
+
+// startService points the unit's service at its task definition and sets its
+// desired count.
+func (c *Controller) startService(ctx context.Context, s serviceSpec, desired int32) error {
+	name := reviewapp.Service(s.PR, s.Unit)
+	_, err := c.ECS.UpdateService(ctx, &awsecs.UpdateServiceInput{
+		Cluster:        aws.String(c.Infra.Cluster.ARN),
+		Service:        aws.String(name),
+		TaskDefinition: aws.String(s.TaskDef),
+		DesiredCount:   aws.Int32(desired),
+	})
+	if err != nil {
+		return fmt.Errorf("update service %s: %w", name, err)
+	}
+	return nil
 }
 
 // waitStable waits until every service runs its desired count on its

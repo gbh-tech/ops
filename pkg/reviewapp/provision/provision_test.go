@@ -86,6 +86,16 @@ func TestDeployCreatesTheReviewApp(t *testing.T) {
 			t.Fatalf("%s launch type = %s", aws.ToString(in.ServiceName), in.LaunchType)
 		}
 	}
+	for _, in := range h.aws.created {
+		if aws.ToInt32(in.DesiredCount) != 0 {
+			t.Fatalf("%s started tasks before every service existed", aws.ToString(in.ServiceName))
+		}
+	}
+	for name, svc := range h.aws.services {
+		if svc.DesiredCount != 1 {
+			t.Fatalf("%s desired = %d", name, svc.DesiredCount)
+		}
+	}
 	if shell == nil || len(shell.LoadBalancers) != 1 || aws.ToInt32(shell.LoadBalancers[0].ContainerPort) != 3002 {
 		t.Fatalf("shell service = %+v", shell)
 	}
