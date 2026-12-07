@@ -1,0 +1,32 @@
+# ops
+
+> ops is the GBH command-line tool for deployments and operations: ECS and werf deployments, secrets, review apps, and local environments. A repository uses ops through `.ops/config.yaml` and one `deploy/config.toml` for each app.
+
+This file is the index for an AI agent that works in a repository that uses
+ops. The links are relative to this file.
+
+Read the files of the ops version that the repository installs, not the files
+of `main`. To read a file of a release, put the tag of the release in the raw
+URL:
+
+    https://raw.githubusercontent.com/gbh-tech/ops/<tag>/<path>
+
+For example, `https://raw.githubusercontent.com/gbh-tech/ops/v1.22.3/README.md`.
+A release that is older than this file has `README.md` and `CHANGELOG.md` only.
+
+`ops <command> --help` of the installed binary is the authority for a command
+and its flags. If a file and the help do not agree, the help is correct.
+
+## Use ops in a repository
+
+- [Agent guide](docs/agent-guide.md): the config files, the command for each task, and the commands that change state
+- [README](README.md): the reference of each command and of each config section
+
+## Upgrade ops in a repository
+
+- [Upgrade guide](docs/upgrading.md): the procedure to change the ops version of a repository, the replacement of each deprecated command, and the changes that can stop a script
+- [Changelog](CHANGELOG.md): the changes of each release, with the newest release first
+
+## Change ops
+
+- [Contributor guide](CLAUDE.md): the architecture of the source and the conventions for a change to ops
