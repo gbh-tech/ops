@@ -161,3 +161,15 @@ changesets / commitlint tooling).
 - `.github/workflows/build.yaml`, `lint.yml`, `release.yaml`. Releases use
   Changesets + GoReleaser (see `.changeset/config.json`); commit messages are
   validated by commitlint (`commitlint.config.json`).
+
+### Docs for the agents of other repositories
+- `llms.txt`, `docs/agent-guide.md` and `docs/upgrading.md` tell an agent in a
+  repository that uses `ops` how to use it and how to change its version. An
+  agent reads them at a release tag, so they must be correct in each release.
+- A change that adds, renames, deprecates or removes a command, or that needs
+  an edit in a repository that uses `ops` (a workflow, a Taskfile, a config
+  key), updates these files in the same PR and states the edit in its
+  changeset. `docs/upgrading.md` has no version in a heading: Changesets sets
+  the version, and `CHANGELOG.md` has the changes of each release.
+- `cmd/docs_test.go` fails when one of these files names an `ops` command that
+  the command tree does not have.

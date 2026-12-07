@@ -18,6 +18,7 @@
 - [:rocket: How to use](#rocket-how-to-use)
   - [Basic Usage](#basic-usage)
   - [Configuration](#configuration)
+  - [Docs for AI agents](#docs-for-ai-agents)
 - [:gear: Commands](#gear-commands)
   - [`env`](#env)
   - [`kube-config`](#kube-config)
@@ -198,6 +199,19 @@ The tool uses configuration files to manage different environments and
 settings. Configure your environments and cloud credentials according to your
 infrastructure setup.
 
+### Docs for AI agents
+
+An agent that works in a repository that uses `ops` starts at
+[`llms.txt`](llms.txt). It is the index of these files:
+
+- [`docs/agent-guide.md`](docs/agent-guide.md): the config files, the command
+  for each task, and the commands that change state.
+- [`docs/upgrading.md`](docs/upgrading.md): the procedure to change the `ops`
+  version of a repository, and the replacement of each deprecated command.
+
+Read them at the tag of the version that the repository installs, for example
+`https://raw.githubusercontent.com/gbh-tech/ops/<tag>/llms.txt`.
+
 ## :gear: Commands
 
 ### `env`
@@ -228,7 +242,10 @@ ops kube-config --provider azure --cluster-name gbh-staging --resource-group gbh
 
 The AKS login needs the Azure CLI (`az`) with an active session, the `azure:`
 section in `.ops/config.yaml`, and the `AZURE_SUBSCRIPTION_ID` environment
-variable. With the `aws` provider the command runs the EKS login and does not
+variable. The command does not select the subscription: `az` uses its active
+subscription. Run `az account set --subscription "$AZURE_SUBSCRIPTION_ID"`
+first, or the command can get a cluster with the same name from another
+subscription. With the `aws` provider the command runs the EKS login and does not
 read `--resource-group`.
 
 - Without `--resource-group`, the command looks for a kube config context whose
@@ -251,6 +268,9 @@ ops registry-login
 # Login to an explicit registry URL
 ops registry-login --url 123456789012.dkr.ecr.us-east-1.amazonaws.com
 ```
+
+The login token comes from the region `aws.region` of the config. An explicit
+URL must name a registry in that region, or the login fails.
 
 ### `deploy`
 

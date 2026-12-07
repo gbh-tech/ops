@@ -27,7 +27,7 @@ description: >-
 ## Prerequisites
 
 1. Confirm ECS workflow by reading `.ops/config.yaml`, deploy TOML, Taskfile
-   wrappers, and CI that call `ops ecs`.
+   wrappers, and CI that call `ops`.
 2. Required tooling:
    - `ops` binary built or installed from the ops-cli repo.
    - AWS credentials for deploy/status/wait/logs/migrate/schedule-run/rollback/
@@ -40,7 +40,7 @@ description: >-
    - Per-app: `deploy/config.toml` (single-repo) or
      `apps/{app}/deploy/config.toml` (mono-repo, `repo_mode: mono`).
 4. Flags:
-   - `--env` is required on every `ops ecs` subcommand.
+   - `--env` is required on every ECS command.
    - `--app` is required in mono-repo mode; optional in single-repo mode.
    - `--app-config` overrides the deploy TOML path (workers, alternate configs).
    - `--tag` defaults to the env name (e.g. `--env stage` pulls `:stage` image).
@@ -48,7 +48,6 @@ description: >-
 Check installed syntax before relying on flags:
 
 ```sh
-ops ecs --help
 ops deploy --help
 ops render --help
 ```
