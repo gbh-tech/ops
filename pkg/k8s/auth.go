@@ -8,6 +8,14 @@ import (
 	"charm.land/log/v2"
 )
 
+func aksCredentialsCommand(clusterName, resourceGroup string, overwrite bool) []string {
+	cmd := []string{"az", "aks", "get-credentials", "--resource-group", resourceGroup, "--name", clusterName}
+	if overwrite {
+		cmd = append(cmd, "--overwrite-existing")
+	}
+	return cmd
+}
+
 func CredentialsRequired(clusterName string) bool {
 	clusters := GetContexts()
 
@@ -31,8 +39,11 @@ func CredentialsRequired(clusterName string) bool {
 	return true
 }
 
-func UpdateConfigForAKS(clusterName string, resourceGroup string) {
-	cmd := []string{"az", "aks", "get-credentials", "--resource-group", resourceGroup, "--name", clusterName}
+// UpdateConfigForAKS fetches the credentials of an AKS cluster into the kube
+// config. With overwrite, an entry with the same name is replaced; without
+// it, az asks before it replaces an entry that differs.
+func UpdateConfigForAKS(clusterName string, resourceGroup string, overwrite bool) {
+	cmd := aksCredentialsCommand(clusterName, resourceGroup, overwrite)
 
 	log.Info(
 		"Executing command:",

@@ -20,8 +20,8 @@
   - [Configuration](#configuration)
 - [:gear: Commands](#gear-commands)
   - [`env`](#env)
-  - [`kube`](#kube)
-  - [`registry`](#registry)
+  - [`kube-config`](#kube-config)
+  - [`registry-login`](#registry-login)
   - [`deploy`](#deploy)
   - [`ecs`](#ecs)
   - [`drift`](#drift)
@@ -202,38 +202,67 @@ infrastructure setup.
 ### `env`
 
 ```bash
-# Display current environment
+# Print the default environment of the config
 ops env
 
-# Set specific environment
+# Print the given environment (the command does not change the config)
 ops env --env staging
 ```
 
-### `kube`
+### `kube-config`
+
+The cluster name defaults to `k8s.cluster_name_prefix` plus the default
+environment of the config.
 
 ```bash
 # Configure kubectl context for AWS EKS
-ops kube config --env production
+ops kube-config
 
-# Configure kubectl context for Azure AKS
-ops kube config --env staging
+# Use an explicit cluster name
+ops kube-config --cluster-name gbh-production
+
+# Configure kubectl context for Azure AKS (the config must select azure)
+ops kube-config --provider azure --cluster-name gbh-staging --resource-group gbh-rg
 ```
 
-### `registry`
+The AKS login needs the Azure CLI (`az`) with an active session, the `azure:`
+section in `.ops/config.yaml`, and the `AZURE_SUBSCRIPTION_ID` environment
+variable. With the `aws` provider the command runs the EKS login and does not
+read `--resource-group`.
+
+- Without `--resource-group`, the command looks for a kube config context whose
+  name contains the cluster name. If one exists, the command selects it and
+  does not read `AZURE_RESOURCE_GROUP`, also when that context belongs to a
+  cluster in another resource group. If none exists, the group comes from
+  `AZURE_RESOURCE_GROUP`.
+- With `--resource-group`, the command always fetches the credentials and
+  replaces a kube config entry with the same cluster name. Use the flag to be
+  sure that the context is the cluster of that group.
+
+### `registry-login`
+
+Only ECR is supported.
 
 ```bash
-# Login to container registry (ECR, etc.)
-ops registry login --env production
+# Login to the registry derived from the config
+ops registry-login
+
+# Login to an explicit registry URL
+ops registry-login --url 123456789012.dkr.ecr.us-east-1.amazonaws.com
 ```
 
 ### `deploy`
 
+`ops deploy werf` runs one werf command. The `--command` flag is required and
+accepts `build`, `converge`, `export`, `plan`, `dismiss`, `render` and
+`secrets`. For ECS, use `ops ecs deploy`.
+
 ```bash
 # Deploy using Werf
-ops deploy werf --env production
+ops deploy werf --command converge --env production
 
-# Deploy with custom values
-ops deploy werf --env staging --set image.tag=v1.2.3
+# Render the manifests without a deployment
+ops deploy werf --command render --env staging
 ```
 
 ### `ecs`
@@ -375,11 +404,15 @@ statuses from `--format json` to stop before deploying.
 
 ```bash
 # Extract ticket ID from current branch
-ops git get-ticket-id
+ops get-ticket-id
 
-# Clean up old Git tags
-ops git tag-cleaner
+# List the most recent tags of a repository (the command deletes nothing)
+ops tag-cleaner --owner gbh-tech --repo ops --quantity 20
 ```
+
+`ops tag-cleaner` needs the `GITHUB_TOKEN` environment variable. `--owner` and
+`--repo` default to the `GITHUB_OWNER` and `GITHUB_REPO` environment variables;
+the command does not read the current checkout.
 
 ### `secrets`
 
@@ -393,7 +426,9 @@ ops secrets decrypt --env staging
 
 ### Global flags
 
-- `-e, --env string`: Specify the target environment
+- `--provider string`: Active cloud provider; overrides `provider` in the config
+- `--deployment string`: Active deployment tool; overrides `deployment` in the config
+- `-g, --app-config string`: Override the app config file
 - `-h, --help`: Show help for any command
 - `--version`: Show version information
 
