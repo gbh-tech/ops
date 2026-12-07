@@ -89,3 +89,44 @@ func TestResolveEnvSecretSpecsErrors(t *testing.T) {
 		}
 	}
 }
+
+// A partial ARN cannot identify a name that ends in a hyphen and six
+// characters: Secrets Manager reads that ending as the random suffix of a
+// complete ARN. Such a name goes to the API as a name.
+func TestResolveEnvSecretSpecsRandomSuffixName(t *testing.T) {
+	t.Parallel()
+
+	secrets := map[string]interface{}{
+		"A": "A",
+		"B": map[string]interface{}{"secret": "shared/db-config"},
+		"C": map[string]interface{}{"secret": "shared/db-abc123"},
+		"D": map[string]interface{}{"secret": testArnPrefix + ":other-AbCdEf"},
+	}
+	appCfg := AppConfig{"pre-stable": {Secrets: secrets}, "stage": {Secrets: secrets}}
+
+	got, err := ResolveEnvSecretSpecs(appCfg, "pre-stable", "example-app", testArnPrefix)
+	if err != nil {
+		t.Fatalf("ResolveEnvSecretSpecs returned an error: %v", err)
+	}
+	want := []EnvSecretSpec{
+		// "example-app/pre-stable" ends in "-stable": the name alone.
+		{Name: "A", SecretID: "example-app/pre-stable", JSONKey: "A"},
+		// "-config" also has six characters after the hyphen.
+		{Name: "B", SecretID: "shared/db-config", JSONKey: "B"},
+		{Name: "C", SecretID: "shared/db-abc123", JSONKey: "C"},
+		// A full ARN stays as it is.
+		{Name: "D", SecretID: testArnPrefix + ":other-AbCdEf", JSONKey: "D"},
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("ResolveEnvSecretSpecs =\n%+v\nwant\n%+v", got, want)
+	}
+
+	// "example-app/stage" has no such ending: the partial ARN.
+	got, err = ResolveEnvSecretSpecs(appCfg, "stage", "example-app", testArnPrefix)
+	if err != nil {
+		t.Fatalf("ResolveEnvSecretSpecs returned an error: %v", err)
+	}
+	if got[0].SecretID != testArnPrefix+":example-app/stage" {
+		t.Errorf("SecretID = %q, want the partial ARN", got[0].SecretID)
+	}
+}

@@ -40,17 +40,24 @@ terminal the command prints the variable names only, never the values.`,
 		appConfigOverride, _ := cmd.Flags().GetString("app-config")
 
 		cfg, appCfg, merged := ecscmd.LoadAppForSecrets(app, env, appConfigOverride)
-		specs, err := pkgapp.ResolveEnvSecretSpecs(
-			appCfg, env, merged.SecretsName, cfg.ECS.ResolvedSecretArnPrefix(cfg.AWS),
-		)
+		arnPrefix := cfg.ECS.ResolvedSecretArnPrefix(cfg.AWS)
+		specs, err := pkgapp.ResolveEnvSecretSpecs(appCfg, env, merged.SecretsName, arnPrefix)
 		if err != nil {
 			log.Fatal("Cannot resolve the secrets to export", "env", env, "err", err)
 		}
 
+		// A read goes to the region of the secret: the region of its ARN,
+		// or the region of the ARN prefix for a secret that a name
+		// identifies. ecs.secret_arn_prefix can name another region than
+		// aws.region.
+		region := pkgaws.ArnRegion(arnPrefix)
+		if region == "" {
+			region = cfg.AWS.Region
+		}
 		ctx := context.Background()
-		client := pkgaws.NewSecretsManagerClient(pkgaws.NewAWSConfig(ctx, cfg.AWS.Region, cfg.AWS.Profile))
+		reader := pkgaws.NewSecretReader(region, cfg.AWS.Profile)
 		values, err := collectSecretValues(specs, func(secretID string, keys []string) (map[string]string, error) {
-			return pkgaws.FetchSecretKeys(ctx, client, secretID, keys)
+			return reader.FetchKeys(ctx, secretID, keys)
 		})
 		if err != nil {
 			log.Fatal("Failed to fetch the secrets", "env", env, "err", err)

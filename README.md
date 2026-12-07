@@ -467,6 +467,12 @@ and with the AWS session of the caller when it is not.
 - When stdout is a terminal it prints the variable names only.
 - The values exist in the memory of the shell only. The command writes no
   file.
+- Each read goes to the region of the secret: the region of
+  `ecs.secret_arn_prefix` when it is set, and `aws.region` when it is not.
+- A secret name that ends in a hyphen and six characters (for example
+  `api/pre-stable`) is read by its name in the account of the caller, because
+  a partial ARN cannot identify it. For a secret of that form in another
+  account, write its full ARN in the `secret` field of the entry.
 
 A minimal section for a local environment, with the values in the secret
 `<name>/local`:
