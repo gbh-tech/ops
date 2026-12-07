@@ -221,9 +221,16 @@ ops kube-config
 # Use an explicit cluster name
 ops kube-config --cluster-name gbh-production
 
-# Configure kubectl context for Azure AKS
-ops kube-config --cluster-name gbh-staging --resource-group gbh-rg
+# Configure kubectl context for Azure AKS (the config must select azure)
+ops kube-config --provider azure --cluster-name gbh-staging --resource-group gbh-rg
 ```
+
+The AKS login needs the Azure CLI (`az`) with an active session, the `azure:`
+section in `.ops/config.yaml`, and the `AZURE_SUBSCRIPTION_ID` environment
+variable. With the `aws` provider the command runs the EKS login and does not
+read `--resource-group`. Without `--resource-group`, the group comes from
+`AZURE_RESOURCE_GROUP`. With `--resource-group`, the command always fetches the
+credentials and replaces a kube config entry with the same cluster name.
 
 ### `registry-login`
 
@@ -395,6 +402,10 @@ ops get-ticket-id
 # List the most recent tags of a repository (the command deletes nothing)
 ops tag-cleaner --owner gbh-tech --repo ops --quantity 20
 ```
+
+`ops tag-cleaner` needs the `GITHUB_TOKEN` environment variable. `--owner` and
+`--repo` default to the `GITHUB_OWNER` and `GITHUB_REPO` environment variables;
+the command does not read the current checkout.
 
 ### `secrets`
 

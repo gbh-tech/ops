@@ -19,17 +19,13 @@ var TagCleanerCommand = &cobra.Command{
 	Use:   "tag-cleaner",
 	Short: "Lists the most recent tags of a repository",
 	Run: func(cmd *cobra.Command, args []string) {
-		config := gh.BuildGitHubConfig()
 		opts := tagCleanerCommandFlags(cmd)
 
-		owner := opts.Owner
-		if owner == "" {
-			owner = config.Organization
-		}
-
-		repo := opts.Repo
-		if repo == "" {
-			repo = config.Repository
+		// The flags come first: GITHUB_OWNER and GITHUB_REPO are needed
+		// only for a value that no flag supplies.
+		owner, repo, err := gh.Target(opts.Owner, opts.Repo)
+		if err != nil {
+			log.Fatal("The repository to list tags from is not known", "err", err)
 		}
 
 		tagOptions := &github.ListOptions{PerPage: opts.Quantity}
@@ -67,13 +63,13 @@ func init() {
 		"owner",
 		"o",
 		"",
-		"Owner of the repository (defaults to the organization of the current repository)",
+		"Owner of the repository (defaults to the GITHUB_OWNER environment variable)",
 	)
 	TagCleanerCommand.Flags().StringP(
 		"repo",
 		"r",
 		"",
-		"Repository to list tags from (defaults to the current repository)",
+		"Repository to list tags from (defaults to the GITHUB_REPO environment variable)",
 	)
 	TagCleanerCommand.Flags().IntP(
 		"quantity",
