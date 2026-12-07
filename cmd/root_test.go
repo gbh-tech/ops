@@ -2,6 +2,8 @@ package cmd
 
 import (
 	"fmt"
+	"os"
+	"sort"
 	"strings"
 	"testing"
 
@@ -78,5 +80,105 @@ func TestNoShorthandFlagConflicts(t *testing.T) {
 	if len(conflicts) > 0 {
 		t.Errorf("shorthand flag conflicts detected (would panic at runtime):\n%s",
 			strings.Join(conflicts, "\n"))
+	}
+}
+
+func findChild(parent *cobra.Command, name string) *cobra.Command {
+	for _, c := range parent.Commands() {
+		if c.Name() == name {
+			return c
+		}
+	}
+	return nil
+}
+
+func localFlagNames(cmd *cobra.Command) []string {
+	names := []string{}
+	cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
+		names = append(names, f.Name+"/"+f.Shorthand)
+	})
+	cmd.InheritedFlags().VisitAll(func(f *pflag.Flag) {
+		names = append(names, f.Name+"/"+f.Shorthand)
+	})
+	sort.Strings(names)
+	return names
+}
+
+// Every command must merge its own flags with the inherited ones without a
+// panic. Cobra panics at the first --help or execution otherwise.
+func TestFlagSetsMerge(t *testing.T) {
+	walkCommands(rootCmd, func(cmd *cobra.Command) {
+		defer func() {
+			if r := recover(); r != nil {
+				t.Errorf("%s: flag merge panics: %v", cmd.CommandPath(), r)
+			}
+		}()
+		cmd.LocalFlags()
+		cmd.InheritedFlags()
+	})
+}
+
+func TestCommandGroupsAreRegistered(t *testing.T) {
+	for name, id := range commandGroups {
+		if !rootCmd.ContainsGroup(id) {
+			t.Errorf("command %q uses group %q, which is not registered", name, id)
+		}
+		c := findChild(rootCmd, name)
+		if c == nil {
+			t.Errorf("commandGroups names %q, which is not a root command", name)
+			continue
+		}
+		if c.GroupID != id {
+			t.Errorf("command %q has group %q, want %q", name, c.GroupID, id)
+		}
+	}
+}
+
+// Each "ops ecs" subcommand that moved has a top-level twin with the same
+// aliases and the same flags, and the "ops ecs" form is deprecated.
+func TestMovedEcsCommandsHaveTopLevelTwin(t *testing.T) {
+	ecs := findChild(rootCmd, "ecs")
+	if ecs == nil {
+		t.Fatal("ecs command not found")
+	}
+	notMoved := map[string]bool{"deploy": true, "secrets": true}
+
+	for _, sub := range ecs.Commands() {
+		name := sub.Name()
+		if notMoved[name] {
+			if sub.Deprecated != "" {
+				t.Errorf("ops ecs %s must not be deprecated yet", name)
+			}
+			continue
+		}
+		top := findChild(rootCmd, name)
+		if top == nil {
+			t.Errorf("ops ecs %s has no top-level twin", name)
+			continue
+		}
+		if sub.Deprecated == "" {
+			t.Errorf("ops ecs %s is not deprecated", name)
+		}
+		if top.Deprecated != "" {
+			t.Errorf("ops %s must not be deprecated", name)
+		}
+		if got, want := strings.Join(top.Aliases, ","), strings.Join(sub.Aliases, ","); got != want {
+			t.Errorf("ops %s aliases = %q, want %q", name, got, want)
+		}
+		if got, want := localFlagNames(top), localFlagNames(sub); strings.Join(got, " ") != strings.Join(want, " ") {
+			t.Errorf("ops %s flags = %v, want %v", name, got, want)
+		}
+		if strings.Contains(top.Long+top.Example, "ops ecs ") {
+			t.Errorf("ops %s help still names \"ops ecs\"", name)
+		}
+	}
+}
+
+// Cobra prints a deprecation notice with Command.Printf, which writes to
+// OutOrStderr. Callers parse stdout (for example "vars -f dotenv -o -"), so
+// the root command must not redirect that writer.
+func TestDeprecationNoticeGoesToStderr(t *testing.T) {
+	if rootCmd.OutOrStderr() != os.Stderr {
+		t.Error("the root command redirects OutOrStderr; deprecation notices would not go to stderr")
 	}
 }

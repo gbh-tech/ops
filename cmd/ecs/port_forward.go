@@ -39,12 +39,10 @@ interactively. The remote port is inferred from the service name
 	Run: runPortForward,
 }
 
-func initPortForwardFlags() {
-	for _, cmd := range []*cobra.Command{ecsPortForwardCmd, ecsDbProxyCmd} {
-		cmd.Flags().IntP("port", "p", 0, "Remote container port to forward (required for port-forward; optional for db-proxy when inferable)")
-		cmd.Flags().IntP("local-port", "l", 0, "Local port (defaults to the remote port)")
-		cmd.Flags().StringP("container", "c", "", "ECS container name (defaults to the first container in the task)")
-	}
+func addPortForwardFlags(cmd *cobra.Command) {
+	cmd.Flags().IntP("port", "p", 0, "Remote container port to forward (required for port-forward; optional for db-proxy when inferable)")
+	cmd.Flags().IntP("local-port", "l", 0, "Local port (defaults to the remote port)")
+	cmd.Flags().StringP("container", "c", "", "ECS container name (defaults to the first container in the task)")
 }
 
 func runPortForward(cmd *cobra.Command, args []string) {
@@ -129,10 +127,10 @@ func pickDBProxyService(proxies []string) string {
 func resolveAppServiceAndPort(ec *ecsCtx, cmd *cobra.Command, app, env, appConfigOverride string) (string, int) {
 	requireAppInMonoRepo(ec.cfg, app)
 	if app == "" {
-		log.Fatal("--app is required for ops ecs port-forward")
+		log.Fatal("--app is required for port-forward")
 	}
 	if !cmd.Flags().Changed("port") {
-		log.Fatal("--port is required for ops ecs port-forward")
+		log.Fatal("--port is required for port-forward")
 	}
 	remotePort, err := cmd.Flags().GetInt("port")
 	if err != nil || remotePort <= 0 {

@@ -19,7 +19,7 @@ description: >-
   secrets, volumes, or scheduled task definitions.
 - Use `database-migration-ops` for migration safety, backup checks, and recovery.
 - Use `run-command-shell-access` for interactive shells and one-off commands.
-- Use `access-database-with-proxy` for database tunnels via `ops ecs db-proxy`.
+- Use `access-database-with-proxy` for database tunnels via `ops db-proxy`.
 - Use `deployment-troubleshooting` or `rollback-recovery` when deploys fail or
   need rollback.
 - Use `kubernetes-manifest`, `helm-chart`, or werf skills for EKS/Kubernetes repos.
@@ -32,7 +32,7 @@ description: >-
    - `ops` binary built or installed from the ops-cli repo.
    - AWS credentials for deploy/status/wait/logs/migrate/schedule-run/rollback/
      cleanup (profile from `.ops/config.yaml` or env vars).
-   - `aws` CLI and `session-manager-plugin` for `ops ecs run`, `shell`, and
+   - `aws` CLI and `session-manager-plugin` for `ops run`, `shell`, and
      `port-forward` / `db-proxy`.
 3. Config files:
    - Global: `.ops/config.yaml` (`ecs:` block -- cluster, roles, defaults,
@@ -50,7 +50,7 @@ Check installed syntax before relying on flags:
 ```sh
 ops ecs --help
 ops ecs deploy --help
-ops ecs render --help
+ops render --help
 ```
 
 ## Config resolution
@@ -86,7 +86,7 @@ use dedicated map headers like `[global.secrets]`.
 
 Service naming: ECS operations target `name` from deploy TOML by default. Set
 `append_environment = true` to use legacy `{name}-{env}` service names during
-migration. Always verify with `ops ecs render` before deploying.
+migration. Always verify with `ops render` before deploying.
 
 ## Command reference
 
@@ -97,9 +97,9 @@ All examples use mono-repo flags; omit `--app` in single-repo mode.
 Prints resolved task definition summary locally.
 
 ```sh
-ops ecs render --app my-app --env stage
-ops ecs render --app my-app --env stage --tag v1.2.3
-ops ecs render --app my-app --env stage --app-config apps/my-app/deploy/worker.toml
+ops render --app my-app --env stage
+ops render --app my-app --env stage --tag v1.2.3
+ops render --app my-app --env stage --app-config apps/my-app/deploy/worker.toml
 ```
 
 Use before every deploy or config change to confirm service name, image, replicas,
@@ -124,12 +124,12 @@ Deploy sequence:
 5. Clean up old task definition revisions (default keep: 5).
 6. Reconcile EventBridge Scheduler entries for configured scheduled tasks.
 
-After deploy, run `ops ecs wait` to block until stable.
+After deploy, run `ops wait` to block until stable.
 
 ### wait -- block until service is stable
 
 ```sh
-ops ecs wait --app my-app --env stage
+ops wait --app my-app --env stage
 ```
 
 Skipped automatically when `replicas = 0` (workers with no running service).
@@ -137,7 +137,7 @@ Skipped automatically when `replicas = 0` (workers with no running service).
 ### status -- current service state
 
 ```sh
-ops ecs status --app my-app --env stage
+ops status --app my-app --env stage
 ```
 
 Shows service name, status, running/desired count, task definition ARN, last event.
@@ -145,8 +145,8 @@ Shows service name, status, running/desired count, task definition ARN, last eve
 ### logs -- recent CloudWatch logs
 
 ```sh
-ops ecs logs --app my-app --env stage
-ops ecs logs --app my-app --env stage --since 30m
+ops logs --app my-app --env stage
+ops logs --app my-app --env stage --since 30m
 ```
 
 Default window is 10 minutes. Use after failed deploys, migrations, or
@@ -155,9 +155,9 @@ schedule-run tasks.
 ### vars -- resolved environment variables
 
 ```sh
-ops ecs vars --app my-app --env stage
-ops ecs vars --app my-app --env stage --format dotenv
-ops ecs vars --app my-app --env stage --format dotenv --output -
+ops vars --app my-app --env stage
+ops vars --app my-app --env stage --format dotenv
+ops vars --app my-app --env stage --format dotenv --output -
 ```
 
 Local-only (no AWS). Dotenv defaults to `apps/{app}/.env` or `.env`.
@@ -173,7 +173,7 @@ Local-only. Shows env var to ARN mapping; never prints secret values.
 ### db-migrate -- standalone migration task
 
 ```sh
-ops ecs db-migrate --app my-app --env stage
+ops db-migrate --app my-app --env stage
 ```
 
 Runs `migration_command` as a one-off ECS task using the service's network
@@ -186,7 +186,7 @@ for explicit confirmation before production.
 ### schedule-run -- ad-hoc scheduled task
 
 ```sh
-ops ecs schedule-run daily-cleanup --app my-app --env stage
+ops schedule-run daily-cleanup --app my-app --env stage
 ```
 
 Runs a named task from `[[global.scheduled_tasks]]` or `[[env.scheduled_tasks]]`
@@ -196,9 +196,9 @@ completion, prints CloudWatch logs, exits non-zero on failure.
 ### run / shell -- one-off command via ECS Exec
 
 ```sh
-ops ecs run --app my-app --env stage --command "ls /app"
-ops ecs shell --app my-app --env stage
-ops ecs shell --app my-app --env stage --shell /bin/bash
+ops run --app my-app --env stage --command "ls /app"
+ops shell --app my-app --env stage
+ops shell --app my-app --env stage --shell /bin/bash
 ```
 
 Connects to the first running task of the service. Requires ECS Exec enabled,
@@ -208,9 +208,9 @@ or framework-specific commands through `run` with explicit `--command`.
 ### port-forward / db-proxy -- local port tunnel via SSM
 
 ```sh
-ops ecs port-forward --app my-app --env stage --port 8080
-ops ecs port-forward --app my-app --env stage --port 8080 --local-port 18080
-ops ecs db-proxy --env stage
+ops port-forward --app my-app --env stage --port 8080
+ops port-forward --app my-app --env stage --port 8080 --local-port 18080
+ops db-proxy --env stage
 ```
 
 `db-proxy` lists ECS services containing "db-proxy" and infers postgres/mysql/redis
@@ -219,7 +219,7 @@ ports. See `access-database-with-proxy` for database access workflows.
 ### rollback -- previous task definition revision
 
 ```sh
-ops ecs rollback --app my-app --env stage
+ops rollback --app my-app --env stage
 ```
 
 Rolls the service back one task definition revision. Does not revert database
@@ -228,8 +228,8 @@ schema changes. See `rollback-recovery` for production safety.
 ### cleanup -- prune old task definition revisions
 
 ```sh
-ops ecs cleanup --app my-app --env stage
-ops ecs cleanup --app my-app --env stage --keep 10
+ops cleanup --app my-app --env stage
+ops cleanup --app my-app --env stage --keep 10
 ```
 
 Cleans both `{app}-{env}` and `{app}-{env}-scheduled` families. Default keep
@@ -251,7 +251,7 @@ Behavior:
   when `database_migrations = true`, `migration_command` is non-empty, and
   `replicas > 0`.
 - Use `--skip-migrations` on deploy to bypass (logs a skip message).
-- Use `ops ecs db-migrate` to run migrations without deploying, including when
+- Use `ops db-migrate` to run migrations without deploying, including when
   `replicas = 0`; the ECS service resource must already exist and provide valid
   network configuration.
 - Migration failures abort deploy and print CloudWatch logs.
@@ -295,7 +295,7 @@ Both `role_arn` and `group_name` are required when any app declares
 (aws-ecs module) before first deploy with schedules.
 
 On deploy, ops reconciles EventBridge Scheduler: creates, updates, or deletes
-schedules to match deploy TOML. Use `ops ecs schedule-run <name>` to test a
+schedules to match deploy TOML. Use `ops schedule-run <name>` to test a
 task without waiting for the cron.
 
 Place `[[global.scheduled_tasks]]` entries after all scalar fields and subtable
@@ -305,44 +305,44 @@ headers in `[global]` to avoid the TOML subtable scoping trap.
 
 ```sh
 # 1. Validate resolved config (no AWS needed)
-ops ecs render --app my-app --env stage
+ops render --app my-app --env stage
 
 # 2. Deploy (runs migrations unless skipped)
 ops ecs deploy --app my-app --env stage --tag stage
 
 # 3. Wait for stability
-ops ecs wait --app my-app --env stage
+ops wait --app my-app --env stage
 
 # 4. Verify
-ops ecs status --app my-app --env stage
-ops ecs logs --app my-app --env stage --since 10m
+ops status --app my-app --env stage
+ops logs --app my-app --env stage --since 10m
 ```
 
 Production: get explicit user confirmation before deploy, migration, rollback,
 or schedule-run.
 
 Typical CI sequence: build and push image with env tag, then
-`ops ecs deploy --env $ENV --app $APP --tag $TAG`, then `ops ecs wait`.
+`ops ecs deploy --env $ENV --app $APP --tag $TAG`, then `ops wait`.
 
 ## Verification checklist
 
 After deploy or config changes, confirm:
 
-- [ ] `ops ecs render` shows expected service name, image, replicas, ports.
+- [ ] `ops render` shows expected service name, image, replicas, ports.
 - [ ] Migration command appears when `database_migrations = true`.
 - [ ] Scheduled task count and names match deploy TOML.
-- [ ] `ops ecs status` shows running count equals desired count.
-- [ ] `ops ecs logs` has no startup errors in the last 10-30 minutes.
+- [ ] `ops status` shows running count equals desired count.
+- [ ] `ops logs` has no startup errors in the last 10-30 minutes.
 - [ ] Health check path responds if the service exposes HTTP.
 
-For scheduled task changes, run `ops ecs schedule-run <name>` in non-production
+For scheduled task changes, run `ops schedule-run <name>` in non-production
 first when possible.
 
 ## Pitfalls and limitations
 
 | Pitfall | Mitigation |
 | ------- | ---------- |
-| Wrong ECS service targeted | Run `ops ecs render`; check `append_environment` |
+| Wrong ECS service targeted | Run `ops render`; check `append_environment` |
 | TOML keys land in wrong section | Keep scalars above subtable headers |
 | Env scheduled_tasks missing tasks | Env list replaces global; re-declare all tasks |
 | Env volumes missing EFS mounts | Env volumes replace global entirely |

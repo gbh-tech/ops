@@ -33,8 +33,54 @@ func Execute() {
 	}
 }
 
+// Help groups of the root command. Cobra prints one heading per group in
+// "ops --help". A command with no entry in commandGroups goes under
+// "Additional Commands".
+const (
+	groupDeploy    = "deploy"
+	groupOperate   = "operate"
+	groupInspect   = "inspect"
+	groupImages    = "images"
+	groupSecrets   = "secrets"
+	groupReviewApp = "reviewapp"
+)
+
+var commandGroups = map[string]string{
+	"deploy":         groupDeploy,
+	"render":         groupDeploy,
+	"wait":           groupDeploy,
+	"rollback":       groupDeploy,
+	"db-migrate":     groupDeploy,
+	"cleanup":        groupDeploy,
+	"status":         groupOperate,
+	"logs":           groupOperate,
+	"run":            groupOperate,
+	"schedule-run":   groupOperate,
+	"port-forward":   groupOperate,
+	"db-proxy":       groupOperate,
+	"config":         groupInspect,
+	"catalog":        groupInspect,
+	"drift":          groupInspect,
+	"vars":           groupInspect,
+	"build":          groupImages,
+	"push":           groupImages,
+	"registry-login": groupImages,
+	"kube-config":    groupImages,
+	"secrets":        groupSecrets,
+	"reviewapp":      groupReviewApp,
+}
+
 func init() {
 	configcmd.RegisterGlobalFlags(rootCmd)
+
+	rootCmd.AddGroup(
+		&cobra.Group{ID: groupDeploy, Title: "Deploy:"},
+		&cobra.Group{ID: groupOperate, Title: "Operate:"},
+		&cobra.Group{ID: groupInspect, Title: "Inspect:"},
+		&cobra.Group{ID: groupImages, Title: "Images and access:"},
+		&cobra.Group{ID: groupSecrets, Title: "Secrets:"},
+		&cobra.Group{ID: groupReviewApp, Title: "Review apps:"},
+	)
 
 	rootCmd.AddCommand(configcmd.Command)
 	rootCmd.AddCommand(catalog.Command)
@@ -50,4 +96,11 @@ func init() {
 	rootCmd.AddCommand(imagecmd.BuildCommand)
 	rootCmd.AddCommand(imagecmd.PushCommand)
 	rootCmd.AddCommand(reviewappcmd.Command)
+	rootCmd.AddCommand(ecscmd.TopLevelCommands()...)
+
+	for _, c := range rootCmd.Commands() {
+		if id, ok := commandGroups[c.Name()]; ok {
+			c.GroupID = id
+		}
+	}
 }
