@@ -17,7 +17,7 @@ type tagCleanerCommandOptions struct {
 
 var TagCleanerCommand = &cobra.Command{
 	Use:   "tag-cleaner",
-	Short: "Helps cleanup old tags from specified repository origins",
+	Short: "Lists the most recent tags of a repository",
 	Run: func(cmd *cobra.Command, args []string) {
 		config := gh.BuildGitHubConfig()
 		opts := tagCleanerCommandFlags(cmd)
@@ -64,15 +64,21 @@ func tagCleanerCommandFlags(cmd *cobra.Command) tagCleanerCommandOptions {
 
 func init() {
 	TagCleanerCommand.Flags().StringP(
+		"owner",
+		"o",
+		"",
+		"Owner of the repository (defaults to the organization of the current repository)",
+	)
+	TagCleanerCommand.Flags().StringP(
 		"repo",
 		"r",
 		"",
-		"Repository to clean tags from",
+		"Repository to list tags from (defaults to the current repository)",
 	)
 	TagCleanerCommand.Flags().IntP(
 		"quantity",
 		"n",
 		100,
-		"Number of tags to clean",
+		"Number of tags to list",
 	)
 }

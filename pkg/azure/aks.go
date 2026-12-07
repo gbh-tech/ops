@@ -9,7 +9,10 @@ func AKSLogin(clusterName string, resourceGroup string) {
 	utils.CheckBinary("az")
 
 	utils.GetEnvironment("AZURE_SUBSCRIPTION_ID")
-	rg := utils.GetEnvironment("AZURE_RESOURCE_GROUP")
+	rg := resourceGroup
+	if rg == "" {
+		rg = utils.GetEnvironment("AZURE_RESOURCE_GROUP")
+	}
 
 	if k8s.CredentialsRequired(clusterName) {
 		k8s.UpdateConfigForAKS(

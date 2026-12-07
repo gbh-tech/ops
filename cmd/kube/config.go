@@ -50,9 +50,11 @@ var ConfigCommand = &cobra.Command{
 
 func kubeConfigCommandFlags(cmd *cobra.Command) kubeConfigCommandOptions {
 	name, _ := cmd.Flags().GetString("cluster-name")
+	resourceGroup, _ := cmd.Flags().GetString("resource-group")
 
 	return kubeConfigCommandOptions{
-		ClusterName: name,
+		ClusterName:   name,
+		ResourceGroup: resourceGroup,
 	}
 }
 
@@ -68,6 +70,6 @@ func init() {
 		"resource-group",
 		"r",
 		"",
-		"Azure Resource group where the cluster is located",
+		"Azure resource group of the cluster (defaults to AZURE_RESOURCE_GROUP)",
 	)
 }

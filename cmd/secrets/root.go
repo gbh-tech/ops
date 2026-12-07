@@ -54,6 +54,9 @@ func init() {
 		"Encrypt/Decrypt additional custom credential files",
 	)
 
+	// No command reads --custom. Keep the flag so existing calls do not fail.
+	_ = Command.PersistentFlags().MarkDeprecated("custom", "it has no effect")
+
 	Command.AddCommand(encryptCommand)
 	Command.AddCommand(decryptCommand)
 }

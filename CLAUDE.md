@@ -39,11 +39,14 @@ changesets / commitlint tooling).
 
 ### Entry point and command tree
 - `main.go` → `cmd.Execute()`.
-- `cmd/root.go` wires all subcommands onto the root Cobra command and defines
-  the global persistent `-e/--env` flag. `Version` is injected at build time
+- `cmd/root.go` wires all subcommands onto the root Cobra command. The
+  persistent flags are `--provider`, `--deployment` and `-g/--app-config`
+  (`cmd/config`). There is no global `-e/--env` flag: each command that
+  takes an environment declares its own. `Version` is injected at build time
   via ldflags (`-X ops/cmd.Version=...`, see `.goreleaser.yaml`).
 - Each subcommand lives in its own package under `cmd/`:
-  `env`, `kube`, `registry`, `deploy`, `git`, `secrets`. Subcommands are
+  `catalog`, `config`, `deploy`, `drift`, `ecs`, `env`, `git`, `image`,
+  `kube`, `registry`, `reviewapp`, `secrets`. Subcommands are
   small — they parse flags and delegate to `pkg/`.
 
 ### Configuration (`pkg/config`)
