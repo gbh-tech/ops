@@ -268,6 +268,12 @@ ops deploy werf --command render --env staging
 ### `ecs`
 
 Manages deployments, migrations, and operations for ECS-based services.
+The operation commands are at the top level (`ops render`, `ops status`,
+`ops wait`, `ops rollback`, `ops db-migrate`, `ops schedule-run`, `ops run`,
+`ops shell`, `ops cleanup`, `ops logs`, `ops vars`, `ops port-forward`,
+`ops db-proxy`). The `ops ecs <command>` form of these commands still works
+and prints a deprecation notice on stderr. `ops ecs deploy` and
+`ops ecs secrets` do not change.
 The `--app` flag is optional in single-repo mode and required in mono-repo mode
 (`repo_mode: mono` in `.ops/config.yaml`).
 Cluster names in `.ops/config.yaml` can include `{env}` placeholders (for example
@@ -279,32 +285,32 @@ API calls.
 ops ecs deploy --env production --app my-app --tag v1.2.3
 
 # Dry-run: print the resolved task definition without deploying
-ops ecs render --env staging --app my-app --tag v1.2.3
+ops render --env staging --app my-app --tag v1.2.3
 
 # Show current ECS service status
-ops ecs status --env production --app my-app
+ops status --env production --app my-app
 
 # Wait for the service to reach a stable state
-ops ecs wait --env production --app my-app
+ops wait --env production --app my-app
 
 # Roll back the service to the previous task definition revision
-ops ecs rollback --env production --app my-app
+ops rollback --env production --app my-app
 
 # Run a standalone migration, including at zero replicas; requires an existing ECS service with valid network configuration
-ops ecs db-migrate --env production --app my-app
+ops db-migrate --env production --app my-app
 
 # Run a configured scheduled task immediately
-ops ecs schedule-run daily-cleanup --env production --app my-app
+ops schedule-run daily-cleanup --env production --app my-app
 
 # Remove old task definition revisions, keeping the latest 5 (default)
-ops ecs cleanup --env production --app my-app --keep 5
+ops cleanup --env production --app my-app --keep 5
 
 # Tail recent CloudWatch logs for a service (default: last 10 minutes)
-ops ecs logs --env production --app my-app --since 30m
+ops logs --env production --app my-app --since 30m
 ```
 
 Automatic migrations during `ops ecs deploy` run only when the app has more
-than zero replicas. The explicit `ops ecs db-migrate` command can run for an app
+than zero replicas. The explicit `ops db-migrate` command can run for an app
 with `replicas = 0`; both paths still require `database_migrations = true` and a
 non-empty `migration_command`, and explicit migration requires an existing ECS
 service resource that provides valid network configuration.
@@ -316,7 +322,7 @@ to opt in to the legacy behavior for services that still use suffixed names. For
 example, `[stage] append_environment = true` lets `name = "subgraph-users"`
 deploy the `subgraph-users-stage` task family to the existing
 `subgraph-users-stage` ECS service, while the default deploys to
-`subgraph-users`. Run `ops ecs render --env stage --app subgraph-users` to
+`subgraph-users`. Run `ops render --env stage --app subgraph-users` to
 verify the resolved service target and append setting before deploying.
 
 ### `drift`

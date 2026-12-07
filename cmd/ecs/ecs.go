@@ -385,7 +385,7 @@ func execECSCommand(opts execECSCommandOptions) {
 // Command is the "ops ecs" parent command.
 var Command = &cobra.Command{
 	Use:   "ecs",
-	Short: "ECS deployment subcommands (deploy, render, status, wait, rollback, db-migrate, schedule-run, run, shell, port-forward, db-proxy, cleanup, logs, vars, secrets)",
+	Short: "ECS subcommands: deploy and secrets (the other subcommands moved to the top level, e.g. \"ops status\")",
 }
 
 var ecsDeployCmd = &cobra.Command{
@@ -518,9 +518,9 @@ var ecsDeployCmd = &cobra.Command{
 			log.Fatal("Failed to reconcile scheduled tasks", "err", err)
 		}
 
-		waitCmd := fmt.Sprintf("ops ecs wait --env %s", env)
+		waitCmd := fmt.Sprintf("ops wait --env %s", env)
 		if app != "" {
-			waitCmd = fmt.Sprintf("ops ecs wait --app %s --env %s", app, env)
+			waitCmd = fmt.Sprintf("ops wait --app %s --env %s", app, env)
 		}
 		if appConfigOverride != "" {
 			waitCmd = fmt.Sprintf("%s --app-config %s", waitCmd, appConfigOverride)
@@ -1066,7 +1066,7 @@ Example:
 		if interactive {
 			command = shell
 		} else if command == "" {
-			log.Fatal("--command is required unless invoking as 'ops ecs shell'")
+			log.Fatal("--command is required unless the command is invoked as 'shell'")
 		}
 
 		ec := loadECSCtx(env)
@@ -1096,28 +1096,20 @@ func init() {
 	Command.AddCommand(ecsSecretsCmd)
 	Command.AddCommand(ecsPortForwardCmd)
 	Command.AddCommand(ecsDbProxyCmd)
-	initPortForwardFlags()
 
 	// Persistent flags are inherited by every subcommand.
 	// --app is validated at runtime (required in mono-repo mode, optional in single-repo mode).
-	appUsage := "App name: subdirectory in mono-repo (apps/{app}/), or ECS name override in single-repo"
 	Command.PersistentFlags().StringP("app", "a", "", appUsage)
-	Command.PersistentFlags().StringP("env", "e", "", "Target environment")
+	Command.PersistentFlags().StringP("env", "e", "", envUsage)
 	_ = Command.MarkPersistentFlagRequired("env")
 
-	// Subcommand-specific flags.
-	ecsDeployCmd.Flags().StringP("tag", "t", "", "Container image tag (defaults to the env name, e.g. \"stage\")")
-	ecsDeployCmd.Flags().Bool("skip-migrations", false, "Skip configured database migrations before updating the ECS service")
+	for _, c := range Command.Commands() {
+		addCommandFlags(c)
+	}
 
-	ecsRenderCmd.Flags().StringP("tag", "t", "", "Container image tag (defaults to the env name, e.g. \"stage\")")
-
-	ecsCleanupCmd.Flags().Int("keep", 0, "Number of task definition revisions to keep (overrides ecs.cleanup_keep; defaults to 5)")
-
-	ecsLogsCmd.Flags().Duration("since", 10*time.Minute, "Show logs since this duration ago")
-
-	ecsRunCmd.Flags().StringP("command", "c", "", "Command to execute inside the container (required unless invoking as 'ops ecs shell')")
-	ecsRunCmd.Flags().StringP("shell", "s", "/bin/sh", "Shell binary to open inside the container when invoking as 'ops ecs shell' (e.g. /bin/bash)")
-
-	ecsVarsCmd.Flags().StringP("format", "f", "table", "Output format: table | dotenv")
-	ecsVarsCmd.Flags().StringP("output", "o", "", `Output destination for dotenv format: file path, or "-" to write to stdout (default: {apps_dir}/{app}/.env, or .env in single-repo mode)`)
+	// The moved subcommands stay available under "ops ecs". Cobra prints the
+	// notice on stderr, so output that callers parse on stdout does not change.
+	for _, c := range movedCommands() {
+		c.Deprecated = fmt.Sprintf("use \"ops %s\" instead", c.Name())
+	}
 }

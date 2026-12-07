@@ -84,7 +84,7 @@ ecs:
     log_driver: "awslogs"
 
   # Number of task definition revisions to retain per family during automatic
-  # cleanup after `ops ecs deploy` and as the default for `ops ecs cleanup`.
+  # cleanup after `ops ecs deploy` and as the default for `ops cleanup`.
   # Applies to both the service family ("{app}-{env}") and the scheduled
   # family ("{app}-{env}-scheduled"). Defaults to 5 when omitted.
   # cleanup_keep: 5
