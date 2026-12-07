@@ -228,9 +228,16 @@ ops kube-config --provider azure --cluster-name gbh-staging --resource-group gbh
 The AKS login needs the Azure CLI (`az`) with an active session, the `azure:`
 section in `.ops/config.yaml`, and the `AZURE_SUBSCRIPTION_ID` environment
 variable. With the `aws` provider the command runs the EKS login and does not
-read `--resource-group`. Without `--resource-group`, the group comes from
-`AZURE_RESOURCE_GROUP`. With `--resource-group`, the command always fetches the
-credentials and replaces a kube config entry with the same cluster name.
+read `--resource-group`.
+
+- Without `--resource-group`, the command looks for a kube config context whose
+  name contains the cluster name. If one exists, the command selects it and
+  does not read `AZURE_RESOURCE_GROUP`, also when that context belongs to a
+  cluster in another resource group. If none exists, the group comes from
+  `AZURE_RESOURCE_GROUP`.
+- With `--resource-group`, the command always fetches the credentials and
+  replaces a kube config entry with the same cluster name. Use the flag to be
+  sure that the context is the cluster of that group.
 
 ### `registry-login`
 
