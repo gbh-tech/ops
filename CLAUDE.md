@@ -46,7 +46,7 @@ changesets / commitlint tooling).
   via ldflags (`-X ops/cmd.Version=...`, see `.goreleaser.yaml`).
 - Each subcommand lives in its own package under `cmd/`:
   `catalog`, `config`, `deploy`, `drift`, `ecs`, `env`, `git`, `image`,
-  `kube`, `registry`, `reviewapp`, `secrets`. Subcommands are
+  `kube`, `local`, `registry`, `reviewapp`, `secrets`. Subcommands are
   small — they parse flags and delegate to `pkg/`.
 
 ### Configuration (`pkg/config`)
@@ -107,6 +107,17 @@ changesets / commitlint tooling).
   line after later ones; after the task stops it reads until the stream is
   quiet, since the last line usually holds the error. The controller has no repository, so
   the client passes the `reviewapps:` values as flags.
+- `pkg/local` — renders the local environment as a Docker Compose file for
+  `ops local`: one service per unit that has the `[local]` section, and one
+  per entry of `local.dependencies`. `Render` is pure. It escapes each `$`
+  from the config, and writes a secret as a reference to a variable
+  (`OPS_SECRET_<UNIT>__<NAME>`) that `cmd/local` sets in the environment of
+  `docker compose`. Never write a secret value to the file.
+- `pkg/secretstore` — reads secret values on a developer machine from the
+  provider that `secrets.provider` selects (AWS Secrets Manager or the `op`
+  CLI of 1Password). A deploy does not use it.
+- `pkg/shellenv` — formats variables as shell `export` lines for
+  `ops secrets export`.
 - `pkg/reviewapp/render` — renders a unit's `deploy/config.toml` for the
   review app section into the `UnitSpec` that travels in the manifest. The
   client renders; the controller never reads the repository. The helper unit
