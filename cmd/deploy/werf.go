@@ -14,48 +14,63 @@ var WerfCommand = &cobra.Command{
 	Use:   "werf",
 	Short: "Encapsulates the execution of complex Werf commands for simpler usage",
 	Run: func(cmd *cobra.Command, args []string) {
-		config := config.LoadConfig()
+		cfg := config.LoadConfig()
 		opts := werfCommandFlags(cmd)
 
-		if config.DeploymentProvider() != "werf" {
+		if cfg.DeploymentProvider() != "werf" {
 			log.Fatal(
 				"Please select werf as the deployment provider first.",
 				"deploymentProvider",
-				config.DeploymentProvider(),
+				cfg.DeploymentProvider(),
 			)
 		}
 
-		if opts.Env == "" {
-			opts.Env = config.Env
-		}
-
-		if opts.Repo == "" {
-			opts.Repo = utils.GetFullRegistryRepositoryURL(
-				config.RegistryURL(),
-				config.Env,
-				config.Project,
-			)
-		}
-
-		if slices.Contains(werf.CommandsWithRepoList, opts.Command) {
-			if opts.Repo == "" {
-				log.Fatal("Werf command requires --repo flag", "command", opts.Command)
-			}
-
-			werf.Command(config.Werf, &werf.CommandOptions{
-				Command: opts.Command,
-				Env:     opts.Env,
-				Repo:    opts.Repo,
-			})
-		}
-
-		if slices.Contains(werf.CommandsWithoutRepoList, opts.Command) {
-			werf.CommandWithoutRepo(config.Werf, &werf.CommandNoRepoOptions{
-				Command: opts.Command,
-				Env:     opts.Env,
-			})
-		}
+		runWerf(cfg, opts.Command, opts.Env, opts.Repo)
 	},
+}
+
+// werfCommands returns every werf command that ops can run.
+func werfCommands() []string {
+	return append(slices.Clone(werf.CommandsWithRepoList), werf.CommandsWithoutRepoList...)
+}
+
+// runWerf runs one werf command. An empty env becomes the default
+// environment of the config. An empty repo becomes the registry repository
+// of the config.
+func runWerf(cfg *config.OpsConfig, command, env, repo string) {
+	if !slices.Contains(werfCommands(), command) {
+		log.Fatal("Unknown werf command", "command", command, "supported", werfCommands())
+	}
+
+	if env == "" {
+		env = cfg.Env
+	}
+
+	if repo == "" {
+		repo = utils.GetFullRegistryRepositoryURL(
+			cfg.RegistryURL(),
+			cfg.Env,
+			cfg.Project,
+		)
+	}
+
+	if slices.Contains(werf.CommandsWithRepoList, command) {
+		if repo == "" {
+			log.Fatal("Werf command requires --repo flag", "command", command)
+		}
+
+		werf.Command(cfg.Werf, &werf.CommandOptions{
+			Command: command,
+			Env:     env,
+			Repo:    repo,
+		})
+		return
+	}
+
+	werf.CommandWithoutRepo(cfg.Werf, &werf.CommandNoRepoOptions{
+		Command: command,
+		Env:     env,
+	})
 }
 
 func werfCommandFlags(cmd *cobra.Command) werf.CommandOptions {

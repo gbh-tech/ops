@@ -1,0 +1,48 @@
+package deploy
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestUnsupportedFlags(t *testing.T) {
+	t.Parallel()
+
+	set := map[string]bool{"tag": true, "repo": true}
+	changed := func(name string) bool { return set[name] }
+
+	if got := unsupportedFlags(changed, ecsOnlyDeployFlags); !slices.Equal(got, []string{"--tag"}) {
+		t.Errorf("ecs-only flags = %v, want [--tag]", got)
+	}
+	if got := unsupportedFlags(changed, werfOnlyDeployFlags); !slices.Equal(got, []string{"--repo"}) {
+		t.Errorf("werf-only flags = %v, want [--repo]", got)
+	}
+	if got := unsupportedFlags(func(string) bool { return false }, ecsOnlyDeployFlags); len(got) != 0 {
+		t.Errorf("no flag set: got %v, want none", got)
+	}
+}
+
+func TestWerfCommandsCoverBothLists(t *testing.T) {
+	t.Parallel()
+
+	for _, command := range []string{"converge", "render", "dismiss", "build", "plan", "export", "secrets"} {
+		if !slices.Contains(werfCommands(), command) {
+			t.Errorf("werfCommands() lacks %q", command)
+		}
+	}
+}
+
+// Every flag in the backend lists must exist on "ops deploy", or the check
+// for unsupported flags would skip it.
+func TestDeployDeclaresBackendFlags(t *testing.T) {
+	t.Parallel()
+
+	for _, name := range append(slices.Clone(ecsOnlyDeployFlags), werfOnlyDeployFlags...) {
+		if Command.Flags().Lookup(name) == nil {
+			t.Errorf("ops deploy has no --%s flag", name)
+		}
+	}
+	if Command.Flags().Lookup("env") == nil {
+		t.Error("ops deploy has no --env flag")
+	}
+}

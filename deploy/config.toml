@@ -1,7 +1,7 @@
 # deploy/config.toml — ECS app deployment configuration
 #
 # This file is the canonical reference for every directive supported by
-# `ops ecs deploy`. Copy it into your app directory:
+# `ops deploy`. Copy it into your app directory:
 #
 #   Mono-repo:    apps/{app}/deploy/config.toml
 #   Single-repo:  deploy/config.toml

@@ -1,0 +1,40 @@
+package deploy
+
+import (
+	"ops/pkg/config"
+
+	"charm.land/log/v2"
+	"github.com/spf13/cobra"
+)
+
+// DestroyCommand is "ops destroy".
+var DestroyCommand = &cobra.Command{
+	Use:   "destroy",
+	Short: "Remove the release of an environment (werf backend only)",
+	Long: `Remove what "ops deploy" created in an environment.
+
+  werf  runs "werf dismiss"
+  ecs   not supported: "ops deploy" updates an ECS service that exists and
+        does not create it, so ops has nothing to remove`,
+	Example: `  ops destroy --env stage`,
+	Args:    cobra.NoArgs,
+	Run: func(cmd *cobra.Command, args []string) {
+		cfg := config.LoadConfig()
+		env, _ := cmd.Flags().GetString("env")
+
+		switch backend := cfg.DeploymentProvider(); backend {
+		case "werf":
+			runWerf(cfg, "dismiss", env, "")
+		default:
+			log.Fatal(
+				"ops destroy supports the werf backend only; ops deploy updates an ECS service that exists and does not create it",
+				"deployment", backend,
+			)
+		}
+	},
+}
+
+func init() {
+	DestroyCommand.Flags().StringP("env", "e", "", "Target environment")
+	_ = DestroyCommand.MarkFlagRequired("env")
+}

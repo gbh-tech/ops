@@ -12,8 +12,9 @@ type commandOptions struct {
 }
 
 var Command = &cobra.Command{
-	Use:   "env",
-	Short: "Manages the target environment",
+	Use:        "env",
+	Short:      "Prints the target environment",
+	Deprecated: "use \"ops config\" instead; it prints the environment with the other resolved settings",
 	Run: func(cmd *cobra.Command, args []string) {
 		opts := flags(cmd)
 

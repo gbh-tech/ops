@@ -122,7 +122,7 @@ func requireAppInMonoRepo(cfg *config.OpsConfig, app string) {
 }
 
 // resolveTag returns tag if non-empty, otherwise falls back to env.
-// This makes "ops ecs deploy --env stage" pull the :stage image by default,
+// This makes "ops deploy --env stage" pull the :stage image by default,
 // matching the tag that "ops push" writes as the environment pointer.
 func resolveTag(tag, env string) string {
 	if tag != "" {
@@ -385,7 +385,7 @@ func execECSCommand(opts execECSCommandOptions) {
 // Command is the "ops ecs" parent command.
 var Command = &cobra.Command{
 	Use:   "ecs",
-	Short: "ECS subcommands: deploy and secrets (the other subcommands moved to the top level, e.g. \"ops status\")",
+	Short: "ECS subcommands: secrets (the other subcommands moved to the top level, e.g. \"ops deploy\")",
 }
 
 var ecsDeployCmd = &cobra.Command{
@@ -1112,4 +1112,5 @@ func init() {
 	for _, c := range movedCommands() {
 		c.Deprecated = fmt.Sprintf("use \"ops %s\" instead", c.Name())
 	}
+	ecsDeployCmd.Deprecated = "use \"ops deploy\" instead"
 }

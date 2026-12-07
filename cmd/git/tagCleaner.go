@@ -16,8 +16,9 @@ type tagCleanerCommandOptions struct {
 }
 
 var TagCleanerCommand = &cobra.Command{
-	Use:   "tag-cleaner",
-	Short: "Lists the most recent tags of a repository",
+	Use:        "tag-cleaner",
+	Short:      "Lists the most recent tags of a repository",
+	Deprecated: "it lists tags and deletes nothing; it will be removed in the next major version",
 	Run: func(cmd *cobra.Command, args []string) {
 		opts := tagCleanerCommandFlags(cmd)
 

@@ -253,17 +253,30 @@ ops registry-login --url 123456789012.dkr.ecr.us-east-1.amazonaws.com
 
 ### `deploy`
 
-`ops deploy werf` runs one werf command. The `--command` flag is required and
-accepts `build`, `converge`, `export`, `plan`, `dismiss`, `render` and
-`secrets`. For ECS, use `ops ecs deploy`.
+`ops deploy` deploys with the deployment backend that `.ops/config.yaml`
+selects (`ops config` prints it). The `--env` flag is required.
 
 ```bash
-# Deploy using Werf
-ops deploy werf --command converge --env production
+# ECS: register the task definition, run migrations, update the service
+ops deploy --app my-app --env production --tag v1.2.3
 
-# Render the manifests without a deployment
-ops deploy werf --command render --env staging
+# werf: run "werf converge"
+ops deploy --env production
+
+# Print what a deployment would apply ("werf render" with the werf backend)
+ops render --env staging
+
+# werf only: remove the release of an environment ("werf dismiss")
+ops destroy --env staging
 ```
+
+`--app`, `--tag` and `--skip-migrations` apply to the ecs backend only, and
+`--repo` to the werf backend only. A flag that the active backend does not use
+stops the command.
+
+`ops deploy werf --command <command>` stays for the other werf commands
+(`build`, `export`, `plan`, `secrets`). An unknown command now stops with an
+error.
 
 ### `ecs`
 
@@ -272,8 +285,8 @@ The operation commands are at the top level (`ops render`, `ops status`,
 `ops wait`, `ops rollback`, `ops db-migrate`, `ops schedule-run`, `ops run`,
 `ops shell`, `ops cleanup`, `ops logs`, `ops vars`, `ops port-forward`,
 `ops db-proxy`). The `ops ecs <command>` form of these commands still works
-and prints a deprecation notice on stderr. `ops ecs deploy` and
-`ops ecs secrets` do not change.
+and prints a deprecation notice on stderr. `ops ecs deploy` is deprecated
+too: use `ops deploy`. `ops ecs secrets` does not change.
 The `--app` flag is optional in single-repo mode and required in mono-repo mode
 (`repo_mode: mono` in `.ops/config.yaml`).
 Cluster names in `.ops/config.yaml` can include `{env}` placeholders (for example
@@ -282,7 +295,7 @@ API calls.
 
 ```bash
 # Deploy an app: register task definition, run migrations, update service
-ops ecs deploy --env production --app my-app --tag v1.2.3
+ops deploy --env production --app my-app --tag v1.2.3
 
 # Dry-run: print the resolved task definition without deploying
 ops render --env staging --app my-app --tag v1.2.3
@@ -309,7 +322,7 @@ ops cleanup --env production --app my-app --keep 5
 ops logs --env production --app my-app --since 30m
 ```
 
-Automatic migrations during `ops ecs deploy` run only when the app has more
+Automatic migrations during `ops deploy` run only when the app has more
 than zero replicas. The explicit `ops db-migrate` command can run for an app
 with `replicas = 0`; both paths still require `database_migrations = true` and a
 non-empty `migration_command`, and explicit migration requires an existing ECS
