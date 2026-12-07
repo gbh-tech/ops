@@ -59,7 +59,9 @@ after a change to a `deploy/config.toml`, and compare the two outputs.
 ## Commands that change state
 
 Do not run these commands unless the user asks for that action on that
-environment. Tell the user the command and the environment first.
+environment. Tell the user the command and the environment first. A command
+that is not in the table above is a command that changes state, also when
+this table does not list it.
 
 | Task | Command |
 | ---- | ------- |
@@ -69,10 +71,11 @@ environment. Tell the user the command and the environment first.
 | Run the database migration (ecs) | `ops db-migrate` |
 | Run a scheduled task now (ecs) | `ops schedule-run` |
 | Run a command in a container that runs (ecs) | `ops run` |
+| Open a tunnel to a task or to a database (ecs) | `ops port-forward`, `ops db-proxy` |
 | Remove old task definition revisions (ecs) | `ops cleanup` |
 | Build and push an image | `ops build`, `ops push` |
-| Create, change, or delete a review app | `ops reviewapp deploy`, `ops reviewapp destroy`, `ops reviewapp sleep`, `ops reviewapp wake` |
-| Start, stop, or remove the local environment | `ops local deploy`, `ops local sleep`, `ops local wake`, `ops local destroy` |
+| Create, change, or delete a review app | `ops reviewapp deploy`, `ops reviewapp destroy`, `ops reviewapp sleep`, `ops reviewapp wake`, `ops reviewapp run`, `ops reviewapp gc` |
+| Start, stop, or remove the local environment | `ops local deploy`, `ops local run`, `ops local sleep`, `ops local wake`, `ops local destroy` |
 | Encrypt or decrypt a werf secret file | `ops secrets encrypt`, `ops secrets decrypt` |
 | Change the local kube config or the registry login | `ops kube-config`, `ops registry-login` |
 
