@@ -1113,4 +1113,5 @@ func init() {
 		c.Deprecated = fmt.Sprintf("use \"ops %s\" instead", c.Name())
 	}
 	ecsDeployCmd.Deprecated = "use \"ops deploy\" instead"
+	ecsSecretsCmd.Deprecated = "use \"ops secrets list\" instead"
 }

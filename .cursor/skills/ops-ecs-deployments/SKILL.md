@@ -165,7 +165,7 @@ Local-only (no AWS). Dotenv defaults to `apps/{app}/.env` or `.env`.
 ### secrets -- resolved Secrets Manager ARN references
 
 ```sh
-ops ecs secrets --app my-app --env stage
+ops secrets list --app my-app --env stage
 ```
 
 Local-only. Shows env var to ARN mapping; never prints secret values.
