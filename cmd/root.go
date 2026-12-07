@@ -10,6 +10,7 @@ import (
 	"ops/cmd/git"
 	imagecmd "ops/cmd/image"
 	"ops/cmd/kube"
+	localcmd "ops/cmd/local"
 	"ops/cmd/registry"
 	reviewappcmd "ops/cmd/reviewapp"
 	"ops/cmd/secrets"
@@ -43,6 +44,7 @@ const (
 	groupImages    = "images"
 	groupSecrets   = "secrets"
 	groupReviewApp = "reviewapp"
+	groupLocal     = "local"
 )
 
 var commandGroups = map[string]string{
@@ -69,6 +71,7 @@ var commandGroups = map[string]string{
 	"kube-config":    groupImages,
 	"secrets":        groupSecrets,
 	"reviewapp":      groupReviewApp,
+	"local":          groupLocal,
 }
 
 func init() {
@@ -81,6 +84,7 @@ func init() {
 		&cobra.Group{ID: groupImages, Title: "Images and access:"},
 		&cobra.Group{ID: groupSecrets, Title: "Secrets:"},
 		&cobra.Group{ID: groupReviewApp, Title: "Review apps:"},
+		&cobra.Group{ID: groupLocal, Title: "Local environment:"},
 	)
 
 	rootCmd.AddCommand(configcmd.Command)
@@ -97,6 +101,7 @@ func init() {
 	rootCmd.AddCommand(imagecmd.BuildCommand)
 	rootCmd.AddCommand(imagecmd.PushCommand)
 	rootCmd.AddCommand(reviewappcmd.Command)
+	rootCmd.AddCommand(localcmd.Command)
 	rootCmd.AddCommand(deploy.DestroyCommand)
 
 	for _, c := range ecscmd.TopLevelCommands() {

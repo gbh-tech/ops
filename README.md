@@ -27,6 +27,7 @@
   - [`drift`](#drift)
   - [`git`](#git)
   - [`secrets`](#secrets)
+  - [`local`](#local)
   - [Global flags](#global-flags)
 - [:test\_tube: Test](#test_tube-test)
   - [Running tests](#running-tests)
@@ -522,6 +523,84 @@ The two commands need the `ecs` deployment backend on AWS in the ops config,
 because they read `deploy/config.toml`.
 
 The `--root` flag applies to `encrypt` and `decrypt` only.
+
+### `local`
+
+Runs the local environment of the repository with Docker Compose. It needs
+Docker with the Compose plugin.
+
+```bash
+# Build the images and start all the units and the dependencies
+ops local deploy
+
+# Dev mode: bind mounts and the dev command of each unit that has [local.dev]
+ops local deploy --dev
+
+# Start one unit and the dependencies
+ops local deploy public-api
+
+# Stop the containers and keep the data (alias: stop), then start them again
+ops local sleep
+ops local wake
+
+# Show the containers, and print the logs of a unit
+ops local status
+ops local logs --follow public-api
+
+# Run a one-off command in a new container of a unit
+ops local run public-api -- npm run migrate
+
+# Remove the containers and the network; --volumes also removes the data
+ops local destroy
+```
+
+A unit is part of the local environment when its `deploy/config.toml` has the
+`[local]` section. The section has the same keys as each other environment
+(`port`, `command`, `environment`, `secrets`), and one more table for the dev
+mode:
+
+```toml
+[local]
+secrets = ["DATABASE_URL"]
+
+[local.environment]
+LOG_LEVEL = "debug"
+
+[local.dev]
+command = ["npm", "run", "dev"]
+mounts = [".:/app"]        # host:container; the host path starts at the app directory
+```
+
+The dependencies and the names come from the `local:` section of
+`.ops/config.yaml`:
+
+```yaml
+local:
+  env: local               # section of deploy/config.toml; default "local"
+  project: example         # Compose project name; default: project
+  dependencies:
+    postgres:
+      image: postgres:16
+      ports: ["5432:5432"]
+      environment:         # a list of NAME=value, not a map
+        - POSTGRES_PASSWORD=local
+      volumes: ["pgdata:/var/lib/postgresql/data"]
+      health_check: ["CMD-SHELL", "pg_isready -U postgres"]
+```
+
+- A unit connects to a dependency by its name, for example the host `postgres`.
+- ops publishes each port on `127.0.0.1` only. Two services with the same
+  host port stop the command.
+- ops reads the `[local.secrets]` of each unit from the secret provider (see
+  [`secrets`](#secrets)) and passes the values to Docker Compose in memory. The
+  generated file `.ops/local/compose.yaml` has references only, and ops writes
+  no secret value to a file. Docker keeps the environment of a container that
+  it created.
+- ops passes each value of the config literally: Compose does not expand a `$`.
+- `deploy` and `run` read the config and the secrets. The other commands find
+  the containers by the project name.
+- `ops catalog` lists `local` in the environments of a unit that has the
+  section. A workflow that runs a job for each environment must skip it.
 
 ### Global flags
 

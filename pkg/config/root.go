@@ -63,9 +63,12 @@ type OpsConfig struct {
 	// ReviewApps configures ops reviewapp (RFC 0004).
 	ReviewApps ReviewAppsConfig `mapstructure:"reviewapps"`
 
-	// Secrets selects the provider that "ops secrets export" reads the
-	// secret values from.
+	// Secrets selects the provider that "ops secrets export" and "ops local"
+	// read the secret values from.
 	Secrets SecretsConfig `mapstructure:"secrets"`
+
+	// Local configures ops local.
+	Local LocalConfig `mapstructure:"local"`
 }
 
 var config OpsConfig

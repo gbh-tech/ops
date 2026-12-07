@@ -185,6 +185,20 @@ type AppSection struct {
 	// overriding per-env.
 	ScheduledTasks []ScheduledTaskConfig `toml:"scheduled_tasks" yaml:"scheduled_tasks"`
 	Subgraph       *SubgraphConfig       `toml:"subgraph"        yaml:"subgraph"`
+
+	// Dev holds the overrides of the dev mode of "ops local deploy --dev".
+	// Only the section of the local environment reads it; a deploy does not.
+	Dev *DevConfig `toml:"dev" yaml:"dev"`
+}
+
+// DevConfig is the [<env>.dev] table of a local environment section.
+type DevConfig struct {
+	// Command replaces the container command in dev mode, for example a
+	// watcher that reloads the app when a file changes.
+	Command []string `toml:"command" yaml:"command"`
+	// Mounts lists bind mounts as "host:container" or "host:container:ro".
+	// A relative host path starts at the directory of the app.
+	Mounts []string `toml:"mounts" yaml:"mounts"`
 }
 
 // SubgraphConfig identifies an Apollo subgraph and its SDL relative to the app root.
