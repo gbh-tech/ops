@@ -99,22 +99,21 @@ func TestSecretsGroupLayout(t *testing.T) {
 		}
 	}
 
-	// --root and --custom belong to the werf file commands only.
-	for _, flag := range []string{"root", "custom"} {
-		if Command.PersistentFlags().Lookup(flag) != nil {
-			t.Errorf("--%s is still a persistent flag of ops secrets", flag)
+	// Existing calls put --root before the subcommand, so the flag stays a
+	// persistent flag of the group until a major release.
+	for _, argv := range [][]string{
+		{"--root", "encrypt"},
+		{"-r", "decrypt"},
+		{"-e", "stage", "--root", "encrypt"},
+		{"encrypt", "--root"},
+	} {
+		c, rest, err := Command.Find(argv)
+		if err != nil {
+			t.Errorf("ops secrets %v: %v", argv, err)
+			continue
 		}
-		for _, sub := range []string{"encrypt", "decrypt"} {
-			c, _, err := Command.Find([]string{sub})
-			if err != nil || c.Flags().Lookup(flag) == nil {
-				t.Errorf("ops secrets %s has no --%s flag", sub, flag)
-			}
-		}
-		for _, sub := range []string{"list", "export"} {
-			c, _, err := Command.Find([]string{sub})
-			if err != nil || c.Flags().Lookup(flag) != nil {
-				t.Errorf("ops secrets %s must not have the --%s flag", sub, flag)
-			}
+		if err := c.ParseFlags(rest); err != nil {
+			t.Errorf("ops secrets %v: %v", argv, err)
 		}
 	}
 }

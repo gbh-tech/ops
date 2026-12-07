@@ -455,7 +455,8 @@ ops secrets decrypt --env staging
 
 `ops secrets export` prints one `export NAME='value'` line for each entry of
 the `[<env>.secrets]` section of the app config. It fetches the values from
-AWS Secrets Manager with the AWS profile or session of the caller.
+AWS Secrets Manager with `aws.profile` of `.ops/config.yaml` when it is set,
+and with the AWS session of the caller when it is not.
 
 - It reads the `[<env>.secrets]` section only. It does not read
   `[global.secrets]`, which the deployed environments share.
@@ -475,7 +476,7 @@ A minimal section for a local environment, with the values in the secret
 secrets = ["DATABASE_URL", "API_TOKEN"]
 ```
 
-The `--root` and `--custom` flags now belong to `encrypt` and `decrypt` only.
+The `--root` flag applies to `encrypt` and `decrypt` only.
 
 ### Global flags
 

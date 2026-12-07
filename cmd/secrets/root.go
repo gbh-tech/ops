@@ -52,16 +52,19 @@ func requireEnv(cmd *cobra.Command) string {
 	return env
 }
 
-// addFileFlags registers the flags of the commands that work on the werf
-// secret files.
-func addFileFlags(cmd *cobra.Command) {
-	cmd.Flags().BoolP(
+func init() {
+	Command.PersistentFlags().StringP("env", "e", "", "Target environment")
+
+	// --root and --custom apply to "encrypt" and "decrypt" only. They stay
+	// persistent because existing calls put them before the subcommand
+	// ("ops secrets --root encrypt"). A major release can make them local.
+	Command.PersistentFlags().BoolP(
 		"root",
 		"r",
 		false,
-		"Encrypt/Decrypt the root credential file (.helm/secret-values.yaml)",
+		"Encrypt/Decrypt the root credential file (.helm/secret-values.yaml); encrypt and decrypt only",
 	)
-	cmd.Flags().BoolP(
+	Command.PersistentFlags().BoolP(
 		"custom",
 		"c",
 		false,
@@ -69,14 +72,7 @@ func addFileFlags(cmd *cobra.Command) {
 	)
 
 	// No command reads --custom. Keep the flag so existing calls do not fail.
-	_ = cmd.Flags().MarkDeprecated("custom", "it has no effect")
-}
-
-func init() {
-	Command.PersistentFlags().StringP("env", "e", "", "Target environment")
-
-	addFileFlags(encryptCommand)
-	addFileFlags(decryptCommand)
+	_ = Command.PersistentFlags().MarkDeprecated("custom", "it has no effect")
 
 	listCommand := ecscmd.SecretsListCommand()
 	run := listCommand.Run
