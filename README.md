@@ -455,8 +455,7 @@ ops secrets decrypt --env staging
 
 `ops secrets export` prints one `export NAME='value'` line for each entry of
 the `[<env>.secrets]` section of the app config. It fetches the values from
-AWS Secrets Manager with `aws.profile` of `.ops/config.yaml` when it is set,
-and with the AWS session of the caller when it is not.
+the secret provider (see below).
 
 - It reads the `[<env>.secrets]` section only. It does not read
   `[global.secrets]`, which the deployed environments share.
@@ -481,6 +480,31 @@ A minimal section for a local environment, with the values in the secret
 [local]
 secrets = ["DATABASE_URL", "API_TOKEN"]
 ```
+
+#### Secret provider
+
+The `secrets:` section of `.ops/config.yaml` selects where `ops secrets export`
+reads the values from. It does not change a deploy: an ECS task always gets
+its secrets from AWS Secrets Manager, and `ops secrets list` always shows the
+Secrets Manager references.
+
+```yaml
+secrets:
+  provider: 1password      # aws (default) | 1password
+  onepassword:
+    vault: Example Vault   # required for 1password
+```
+
+- `aws`: the secret is `<name>/<env>` in AWS Secrets Manager, and each entry is
+  a key of its JSON value. ops uses `aws.profile` of the config when it is set,
+  and the AWS session of the caller when it is not.
+- `1password`: the item title is `<name>/<env>` in the vault, and each entry is
+  the label of a field of the item. ops runs the 1Password CLI (`op`), which
+  must be installed and signed in. A label that two fields of an item share
+  stops the command. An entry with a full `arn:` reference stops the command.
+
+The two commands need the `ecs` deployment backend on AWS in the ops config,
+because they read `deploy/config.toml`.
 
 The `--root` flag applies to `encrypt` and `decrypt` only.
 
