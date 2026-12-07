@@ -20,7 +20,7 @@ and its flags. If a file and the help do not agree, the help is correct.
 ## Use ops in a repository
 
 - [Agent guide](docs/agent-guide.md): the config files, the command for each task, and the commands that change state
-- [README](README.md): the reference of each command and of each config section
+- [README](README.md): the reference of the commands and of the config sections. It has no section for review apps: use `ops reviewapp --help`
 
 ## Upgrade ops in a repository
 

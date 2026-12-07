@@ -21,14 +21,17 @@ See [llms.txt](../llms.txt) for the URL of a file at a release tag.
    `CLAUDE.md`, the skills).
 4. Find each use that [Changes that can stop a script](#changes-that-can-stop-a-script)
    applies to.
-5. Before the version change, save the output of `ops render --app <app> --env <env>`
-   for each app and each environment.
+5. Before the version change, save what a deployment applies for each app and
+   each environment. Use the command of the installed version:
+   - ecs: `ops render --app <app> --env <env>`, or `ops ecs render` with the
+     same flags on a version that has no `ops render`.
+   - werf: `ops deploy werf --command render --env <env>`.
 6. Change the version in each place that step 1 found. Install the new version
    on your machine.
 7. Replace each deprecated form. Confirm each replacement with
    `ops <command> --help` of the new version.
-8. Run `ops config` and `ops catalog`. Run `ops render` again for each app and
-   each environment, and compare the output with step 5. Explain each
+8. Run `ops config` and `ops catalog`. Run the render command of step 5 again
+   with the new version, and compare the output with step 5. Explain each
    difference to the user.
 9. Add a new config key, such as `[local.dev]`, only after step 6. See
    [Order of a change](#order-of-a-change).
@@ -52,9 +55,10 @@ does not change. The next major version can remove it.
 
 The flags of a replacement are the flags of the deprecated form.
 
-`ops config` prints a table, and `ops env` prints one word. A script that reads
-the output of `ops env` has no replacement that prints the same text: read
-`env` from `.ops/config.yaml` in that script.
+`ops env` writes one log line on stderr and nothing on stdout, so a script
+cannot read an environment name from it. The line has the value of `--env`,
+or, without the flag, `env` of the ops config or the variable `OPS_ENV`.
+Remove the call. `ops config` shows `env` with the other settings.
 
 These forms are not deprecated, and a shorter form exists on the werf backend:
 
