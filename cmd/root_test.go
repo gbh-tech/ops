@@ -192,3 +192,18 @@ func TestDeprecationNoticeGoesToStderr(t *testing.T) {
 		t.Error("the root command redirects OutOrStderr; deprecation notices would not go to stderr")
 	}
 }
+
+// The werf backend rejects --app-config on "ops deploy" and "ops render".
+// The check finds a flag by its name, so the two commands must inherit the
+// flag from the root command.
+func TestBackendCommandsInheritAppConfig(t *testing.T) {
+	for _, name := range []string{"deploy", "render"} {
+		c := findChild(rootCmd, name)
+		if c == nil {
+			t.Fatalf("ops %s not found", name)
+		}
+		if c.InheritedFlags().Lookup("app-config") == nil {
+			t.Errorf("ops %s does not inherit --app-config", name)
+		}
+	}
+}

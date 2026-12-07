@@ -32,12 +32,32 @@ func TestWerfCommandsCoverBothLists(t *testing.T) {
 	}
 }
 
+func TestCheckEnv(t *testing.T) {
+	t.Parallel()
+
+	for _, env := range []string{"", " ", "\t"} {
+		if err := checkEnv(env); err == nil {
+			t.Errorf("checkEnv(%q) returned no error", env)
+		}
+	}
+	if err := checkEnv("stage"); err != nil {
+		t.Errorf("checkEnv(stage) = %v, want no error", err)
+	}
+}
+
 // Every flag in the backend lists must exist on "ops deploy", or the check
-// for unsupported flags would skip it.
+// for unsupported flags would skip it. --app-config is a persistent flag of
+// the root command; the tests of the cmd package check it.
 func TestDeployDeclaresBackendFlags(t *testing.T) {
 	t.Parallel()
 
+	if !slices.Contains(ecsOnlyDeployFlags, "app-config") {
+		t.Error("the werf backend must reject --app-config")
+	}
 	for _, name := range append(slices.Clone(ecsOnlyDeployFlags), werfOnlyDeployFlags...) {
+		if name == "app-config" {
+			continue
+		}
 		if Command.Flags().Lookup(name) == nil {
 			t.Errorf("ops deploy has no --%s flag", name)
 		}

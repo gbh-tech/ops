@@ -20,7 +20,9 @@ var DestroyCommand = &cobra.Command{
 	Args:    cobra.NoArgs,
 	Run: func(cmd *cobra.Command, args []string) {
 		cfg := config.LoadConfig()
-		env, _ := cmd.Flags().GetString("env")
+		// An empty --env must not fall back to the default environment of
+		// the config: the command removes a release.
+		env := requireEnv(cmd)
 
 		switch backend := cfg.DeploymentProvider(); backend {
 		case "werf":

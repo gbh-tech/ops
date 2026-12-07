@@ -102,7 +102,7 @@ func init() {
 	for _, c := range ecscmd.TopLevelCommands() {
 		if c.Name() == "render" {
 			// "ops render" also runs "werf render" when the config selects werf.
-			deploy.UseBackend(c, "render", []string{"app", "tag"})
+			deploy.UseBackend(c, "render", []string{"app", "tag", "app-config"})
 		}
 		rootCmd.AddCommand(c)
 	}

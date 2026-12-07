@@ -270,9 +270,11 @@ ops render --env staging
 ops destroy --env staging
 ```
 
-`--app`, `--tag` and `--skip-migrations` apply to the ecs backend only, and
-`--repo` to the werf backend only. A flag that the active backend does not use
-stops the command.
+`--app`, `--tag`, `--skip-migrations` and `--app-config` apply to the ecs
+backend only, and `--repo` to the werf backend only. A flag that the active
+backend does not use stops the command. An empty `--env` value also stops
+`ops deploy`, `ops render` (werf) and `ops destroy`: these commands do not use
+the default environment of the config.
 
 `ops deploy werf --command <command>` stays for the other werf commands
 (`build`, `export`, `plan`, `secrets`). An unknown command now stops with an
