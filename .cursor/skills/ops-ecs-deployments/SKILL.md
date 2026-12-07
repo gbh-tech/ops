@@ -49,7 +49,7 @@ Check installed syntax before relying on flags:
 
 ```sh
 ops ecs --help
-ops ecs deploy --help
+ops deploy --help
 ops render --help
 ```
 
@@ -108,9 +108,9 @@ migrations, volumes, and scheduled tasks.
 ### deploy -- register task def, migrate, update service
 
 ```sh
-ops ecs deploy --app my-app --env stage
-ops ecs deploy --app my-app --env stage --tag v1.2.3
-ops ecs deploy --app my-app --env stage --skip-migrations
+ops deploy --app my-app --env stage
+ops deploy --app my-app --env stage --tag v1.2.3
+ops deploy --app my-app --env stage --skip-migrations
 ```
 
 Deploy sequence:
@@ -247,7 +247,7 @@ migration_command = ["bundle", "exec", "rails", "db:migrate"]
 
 Behavior:
 
-- On `ops ecs deploy`, migrations run automatically before the service update
+- On `ops deploy`, migrations run automatically before the service update
   when `database_migrations = true`, `migration_command` is non-empty, and
   `replicas > 0`.
 - Use `--skip-migrations` on deploy to bypass (logs a skip message).
@@ -308,7 +308,7 @@ headers in `[global]` to avoid the TOML subtable scoping trap.
 ops render --app my-app --env stage
 
 # 2. Deploy (runs migrations unless skipped)
-ops ecs deploy --app my-app --env stage --tag stage
+ops deploy --app my-app --env stage --tag stage
 
 # 3. Wait for stability
 ops wait --app my-app --env stage
@@ -322,7 +322,7 @@ Production: get explicit user confirmation before deploy, migration, rollback,
 or schedule-run.
 
 Typical CI sequence: build and push image with env tag, then
-`ops ecs deploy --env $ENV --app $APP --tag $TAG`, then `ops wait`.
+`ops deploy --env $ENV --app $APP --tag $TAG`, then `ops wait`.
 
 ## Verification checklist
 

@@ -3,6 +3,7 @@ package cmd
 import (
 	"fmt"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"testing"
@@ -141,7 +142,7 @@ func TestMovedEcsCommandsHaveTopLevelTwin(t *testing.T) {
 	if ecs == nil {
 		t.Fatal("ecs command not found")
 	}
-	notMoved := map[string]bool{"deploy": true, "secrets": true}
+	notMoved := map[string]bool{"secrets": true}
 
 	for _, sub := range ecs.Commands() {
 		name := sub.Name()
@@ -165,7 +166,16 @@ func TestMovedEcsCommandsHaveTopLevelTwin(t *testing.T) {
 		if got, want := strings.Join(top.Aliases, ","), strings.Join(sub.Aliases, ","); got != want {
 			t.Errorf("ops %s aliases = %q, want %q", name, got, want)
 		}
-		if got, want := localFlagNames(top), localFlagNames(sub); strings.Join(got, " ") != strings.Join(want, " ") {
+		got, want := localFlagNames(top), localFlagNames(sub)
+		if name == "deploy" {
+			// "ops deploy" has the flags of the ECS deploy and the flags of
+			// the werf backend.
+			for _, f := range want {
+				if !slices.Contains(got, f) {
+					t.Errorf("ops deploy lacks the flag %s of ops ecs deploy", f)
+				}
+			}
+		} else if strings.Join(got, " ") != strings.Join(want, " ") {
 			t.Errorf("ops %s flags = %v, want %v", name, got, want)
 		}
 		if strings.Contains(top.Long+top.Example, "ops ecs ") {
@@ -180,5 +190,20 @@ func TestMovedEcsCommandsHaveTopLevelTwin(t *testing.T) {
 func TestDeprecationNoticeGoesToStderr(t *testing.T) {
 	if rootCmd.OutOrStderr() != os.Stderr {
 		t.Error("the root command redirects OutOrStderr; deprecation notices would not go to stderr")
+	}
+}
+
+// The werf backend rejects --app-config on "ops deploy" and "ops render".
+// The check finds a flag by its name, so the two commands must inherit the
+// flag from the root command.
+func TestBackendCommandsInheritAppConfig(t *testing.T) {
+	for _, name := range []string{"deploy", "render"} {
+		c := findChild(rootCmd, name)
+		if c == nil {
+			t.Fatalf("ops %s not found", name)
+		}
+		if c.InheritedFlags().Lookup("app-config") == nil {
+			t.Errorf("ops %s does not inherit --app-config", name)
+		}
 	}
 }

@@ -13,8 +13,9 @@ const (
 )
 
 // movedCommands lists the "ops ecs" subcommands that also exist at the top
-// level ("ops render", "ops status", ...). "deploy" and "secrets" are not in
-// the list: "ops deploy" and "ops secrets" already exist with another meaning.
+// level ("ops render", "ops status", ...). "deploy" is not in the list:
+// cmd/deploy owns "ops deploy", which selects the backend. "secrets" is not
+// in the list: "ops secrets" already exists with another meaning.
 func movedCommands() []*cobra.Command {
 	return []*cobra.Command{
 		ecsRenderCmd,
@@ -86,4 +87,20 @@ func addCommandFlags(c *cobra.Command) {
 	case "port-forward", "db-proxy":
 		addPortForwardFlags(c)
 	}
+}
+
+// AddDeployFlags registers the flags of the ECS deploy on a command of
+// another package ("ops deploy").
+func AddDeployFlags(c *cobra.Command) {
+	c.Flags().StringP("app", "a", "", appUsage)
+	c.Flags().StringP("env", "e", "", envUsage)
+	_ = c.MarkFlagRequired("env")
+	c.Flags().StringP("tag", "t", "", "Container image tag (defaults to the env name, e.g. \"stage\")")
+	c.Flags().Bool("skip-migrations", false, "Skip configured database migrations before updating the ECS service")
+}
+
+// RunDeploy runs the ECS deploy with the flags of cmd, which must have the
+// flags that AddDeployFlags registers.
+func RunDeploy(cmd *cobra.Command, args []string) {
+	ecsDeployCmd.Run(cmd, args)
 }
