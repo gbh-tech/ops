@@ -1,6 +1,7 @@
 package local
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -80,8 +81,8 @@ services:
       - node
       - dist/main.js
     environment:
-      API_TOKEN: ${OPS_SECRET_PUBLIC_API_API_TOKEN}
-      DATABASE_URL: ${OPS_SECRET_PUBLIC_API_DATABASE_URL}
+      API_TOKEN: ${OPS_SECRET_PUBLIC_API__API_TOKEN}
+      DATABASE_URL: ${OPS_SECRET_PUBLIC_API__DATABASE_URL}
       LOG_LEVEL: debug
       PRICE: US$$5
     ports:
@@ -100,13 +101,13 @@ services:
   redis:
     image: redis:7
     ports:
-      - "6379"
+      - 127.0.0.1::6379
   worker:
     build:
       context: /repo/apps/worker
       dockerfile: Dockerfile
     environment:
-      DATABASE_URL: ${OPS_SECRET_WORKER_DATABASE_URL}
+      DATABASE_URL: ${OPS_SECRET_WORKER__DATABASE_URL}
     ports:
       - 127.0.0.1:9090:9090
     depends_on:
@@ -134,9 +135,9 @@ func TestRender(t *testing.T) {
 	}
 
 	wantVars := []SecretVar{
-		{Unit: "public-api", Name: "API_TOKEN", Var: "OPS_SECRET_PUBLIC_API_API_TOKEN"},
-		{Unit: "public-api", Name: "DATABASE_URL", Var: "OPS_SECRET_PUBLIC_API_DATABASE_URL"},
-		{Unit: "worker", Name: "DATABASE_URL", Var: "OPS_SECRET_WORKER_DATABASE_URL"},
+		{Unit: "public-api", Name: "API_TOKEN", Var: "OPS_SECRET_PUBLIC_API__API_TOKEN"},
+		{Unit: "public-api", Name: "DATABASE_URL", Var: "OPS_SECRET_PUBLIC_API__DATABASE_URL"},
+		{Unit: "worker", Name: "DATABASE_URL", Var: "OPS_SECRET_WORKER__DATABASE_URL"},
 	}
 	if len(rendered.SecretVars) != len(wantVars) {
 		t.Fatalf("SecretVars = %+v, want %+v", rendered.SecretVars, wantVars)
@@ -246,6 +247,22 @@ func TestRenderErrors(t *testing.T) {
 			want:  "NAME=value",
 		},
 		{
+			name: "same secret variable",
+			units: []Unit{
+				{ID: "api", Root: "apps/api", Secrets: []string{"_DB"}},
+				{ID: "api_", Root: "apps/api_", Secrets: []string{"DB"}},
+			},
+			opts: opts,
+			want: "same variable OPS_SECRET_API___DB",
+		},
+		{
+			name:  "port on an address that is not loopback",
+			units: []Unit{unit("a", 1)},
+			deps:  map[string]config.LocalDependency{"db": {Image: "x", Ports: []string{"0.0.0.0:5432:5432"}}},
+			opts:  opts,
+			want:  "loopback address only",
+		},
+		{
 			name:  "bad dev mount",
 			units: []Unit{{ID: "a", Root: "apps/a", Dev: &pkgapp.DevConfig{Mounts: []string{"/app"}}}},
 			opts:  Options{Project: "example", RepoRoot: "/repo", Dev: true},
@@ -274,5 +291,70 @@ func TestProjectName(t *testing.T) {
 		if got := ProjectName(in); got != want {
 			t.Errorf("ProjectName(%q) = %q, want %q", in, got, want)
 		}
+	}
+}
+
+// The units "api" and "api-db" have different variables for the secrets
+// DB_PASSWORD and PASSWORD: with one underscore between the unit and the
+// name, the two secrets map to OPS_SECRET_API_DB_PASSWORD.
+func TestRenderSecretVarsOfSimilarUnits(t *testing.T) {
+	t.Parallel()
+
+	units := []Unit{
+		{ID: "api", Root: "apps/api", Secrets: []string{"DB_PASSWORD"}},
+		{ID: "api-db", Root: "apps/api-db", Secrets: []string{"PASSWORD"}},
+	}
+	rendered, err := Render(units, nil, Options{Project: "example", RepoRoot: "/repo"})
+	if err != nil {
+		t.Fatalf("Render returned an error: %v", err)
+	}
+	want := []SecretVar{
+		{Unit: "api", Name: "DB_PASSWORD", Var: "OPS_SECRET_API__DB_PASSWORD"},
+		{Unit: "api-db", Name: "PASSWORD", Var: "OPS_SECRET_API_DB__PASSWORD"},
+	}
+	if !slices.Equal(rendered.SecretVars, want) {
+		t.Errorf("SecretVars = %+v, want %+v", rendered.SecretVars, want)
+	}
+}
+
+func TestRenderDependencyPortsUseLoopback(t *testing.T) {
+	t.Parallel()
+
+	deps := map[string]config.LocalDependency{"cache": {
+		Image: "redis:7",
+		Ports: []string{"6379", "53/udp", "6380:6379", "127.0.0.1:6381:6379"},
+	}}
+	units := []Unit{{ID: "a", Root: "apps/a"}}
+	rendered, err := Render(units, deps, Options{Project: "example", RepoRoot: "/repo"})
+	if err != nil {
+		t.Fatalf("Render returned an error: %v", err)
+	}
+	want := []string{"127.0.0.1::6379", "127.0.0.1::53/udp", "127.0.0.1:6380:6379", "127.0.0.1:6381:6379"}
+	if got := rendered.Compose.Services["cache"].Ports; !slices.Equal(got, want) {
+		t.Errorf("ports = %v, want %v", got, want)
+	}
+}
+
+func TestRenderPaths(t *testing.T) {
+	t.Parallel()
+
+	units := []Unit{{
+		ID:   "api",
+		Root: "apps/$TEAM/api",
+		Dev:  &pkgapp.DevConfig{Mounts: []string{"/srv/shared:/shared", "src:/app/src"}},
+	}}
+	rendered, err := Render(units, nil, Options{Project: "example", RepoRoot: "/repo", Dev: true})
+	if err != nil {
+		t.Fatalf("Render returned an error: %v", err)
+	}
+	api := rendered.Compose.Services["api"]
+	// Compose reads "$$" as one "$" and does not expand TEAM.
+	if api.Build.Context != "/repo/apps/$$TEAM/api" {
+		t.Errorf("build context = %q, want the path with an escaped $", api.Build.Context)
+	}
+	// An absolute host path stays; a relative one starts at the unit.
+	want := []string{"/srv/shared:/shared", "/repo/apps/$$TEAM/api/src:/app/src"}
+	if !slices.Equal(api.Volumes, want) {
+		t.Errorf("dev mounts = %v, want %v", api.Volumes, want)
 	}
 }

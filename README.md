@@ -589,12 +589,15 @@ local:
 ```
 
 - A unit connects to a dependency by its name, for example the host `postgres`.
-- ops publishes each port on `127.0.0.1` only. Two services with the same
-  host port stop the command.
+- ops publishes each port on `127.0.0.1` only. This includes a port without a
+  host port, such as `"6379"`, for which Docker selects a free host port. An
+  entry with an address that is not a loopback address, such as
+  `0.0.0.0:5432:5432`, stops the command. Two services with the same host
+  port also stop the command.
 - ops reads the `[local.secrets]` of each unit from the secret provider (see
   [`secrets`](#secrets)) and passes the values to Docker Compose in memory. The
-  generated file `.ops/local/compose.yaml` has references only, and ops writes
-  no secret value to a file. Docker keeps the environment of a container that
+  generated file `.ops/local/compose.yaml` (`compose.dev.yaml` with `--dev`)
+  has references only, and ops writes no secret value to a file. Docker keeps the environment of a container that
   it created.
 - ops passes each value of the config literally: Compose does not expand a `$`.
 - `deploy` and `run` read the config and the secrets. The other commands find

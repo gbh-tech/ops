@@ -22,7 +22,9 @@ type LocalConfig struct {
 type LocalDependency struct {
 	// Image is the container image, for example "postgres:16".
 	Image string `mapstructure:"image"`
-	// Ports lists published ports as "host:container" or "container".
+	// Ports lists published ports as "host:container" or "container". ops
+	// publishes each one on 127.0.0.1. An entry with an address must name a
+	// loopback address.
 	Ports []string `mapstructure:"ports"`
 	// Environment lists variables as "NAME=value". It is a list and not a
 	// map, because the config reader changes map keys to lower case.

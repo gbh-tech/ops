@@ -111,7 +111,7 @@ changesets / commitlint tooling).
   `ops local`: one service per unit that has the `[local]` section, and one
   per entry of `local.dependencies`. `Render` is pure. It escapes each `$`
   from the config, and writes a secret as a reference to a variable
-  (`OPS_SECRET_<UNIT>_<NAME>`) that `cmd/local` sets in the environment of
+  (`OPS_SECRET_<UNIT>__<NAME>`) that `cmd/local` sets in the environment of
   `docker compose`. Never write a secret value to the file.
 - `pkg/secretstore` — reads secret values on a developer machine from the
   provider that `secrets.provider` selects (AWS Secrets Manager or the `op`

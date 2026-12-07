@@ -6,6 +6,7 @@ package local
 import (
 	"bytes"
 	"fmt"
+	"net"
 	"path/filepath"
 	"regexp"
 	"slices"
@@ -123,7 +124,8 @@ func ProjectName(name string) string {
 
 // Render builds the Compose file for the units and the dependencies. It
 // returns an error when two services have the same name, when two services
-// publish the same host port, or when a value cannot go in a Compose file.
+// publish the same host port, when two secrets map to the same variable, or
+// when a value cannot go in a Compose file.
 func Render(units []Unit, deps map[string]config.LocalDependency, opts Options) (*Rendered, error) {
 	if opts.Project == "" {
 		return nil, fmt.Errorf("the Compose project name is empty; set local.project or project in the ops config")
@@ -165,6 +167,7 @@ func Render(units []Unit, deps map[string]config.LocalDependency, opts Options) 
 	sort.Slice(sorted, func(i, j int) bool { return sorted[i].ID < sorted[j].ID })
 
 	prefixes := map[string]string{}
+	varOwners := map[string]SecretVar{}
 	for _, unit := range sorted {
 		if !serviceNameRe.MatchString(unit.ID) {
 			return nil, fmt.Errorf("unit %q: the name is not a valid Compose service name", unit.ID)
@@ -184,6 +187,17 @@ func Render(units []Unit, deps map[string]config.LocalDependency, opts Options) 
 		}
 		if len(dependsOn) > 0 {
 			svc.DependsOn = dependsOn
+		}
+		// The prefixes differ, but two complete names can still be equal:
+		// one variable would then carry the secret of two units.
+		for _, v := range secretVars {
+			if other, exists := varOwners[v.Var]; exists {
+				return nil, fmt.Errorf(
+					"the secret %s of unit %q and the secret %s of unit %q map to the same variable %s; rename one of them",
+					other.Name, other.Unit, v.Name, v.Unit, v.Var,
+				)
+			}
+			varOwners[v.Var] = v
 		}
 		out.Compose.Services[unit.ID] = svc
 		out.SecretVars = append(out.SecretVars, secretVars...)
@@ -212,7 +226,7 @@ func renderUnit(unit Unit, prefix string, opts Options, ports portOwners) (Servi
 	section := unit.Section
 	svc := Service{
 		Build: &Build{
-			Context:    absPath(opts.RepoRoot, unit.Root),
+			Context:    escape(absPath(opts.RepoRoot, unit.Root)),
 			Dockerfile: "Dockerfile",
 		},
 		Entrypoint: escapeAll(section.EntryPoint),
@@ -273,7 +287,12 @@ func renderUnit(unit Unit, prefix string, opts Options, ports portOwners) (Servi
 			if len(parts) < 2 || parts[0] == "" || parts[1] == "" {
 				return Service{}, nil, fmt.Errorf("the dev mount %q is not \"host:container\"", mount)
 			}
-			parts[0] = absPath(opts.RepoRoot, filepath.Join(unit.Root, parts[0]))
+			// A relative host path starts at the directory of the unit.
+			source := parts[0]
+			if !filepath.IsAbs(source) {
+				source = filepath.Join(unit.Root, source)
+			}
+			parts[0] = absPath(opts.RepoRoot, source)
 			svc.Volumes = append(svc.Volumes, escape(strings.Join(parts, ":")))
 		}
 	}
@@ -309,13 +328,21 @@ func renderDependency(name string, dep config.LocalDependency, opts Options, por
 		parts := strings.Split(spec, ":")
 		switch len(parts) {
 		case 1:
-			// Container port only: Docker selects a free host port.
+			// Container port only: Docker selects a free host port. Without
+			// an address Docker publishes the port on all the interfaces.
+			spec = "127.0.0.1::" + spec
 		case 2:
 			if err := ports.claim(parts[0], name); err != nil {
 				return Service{}, nil, err
 			}
 			spec = "127.0.0.1:" + spec
 		case 3:
+			if ip := net.ParseIP(parts[0]); ip == nil || !ip.IsLoopback() {
+				return Service{}, nil, fmt.Errorf(
+					"the port %q names the address %q; ops publishes a port on a loopback address only, such as 127.0.0.1",
+					port, parts[0],
+				)
+			}
 			if err := ports.claim(parts[1], name); err != nil {
 				return Service{}, nil, err
 			}
@@ -362,9 +389,11 @@ func (p portOwners) claim(hostPort, owner string) error {
 }
 
 // secretVarPrefix returns the prefix of the variables that carry the secrets
-// of a unit, for example "OPS_SECRET_PUBLIC_API_" for the unit "public-api".
+// of a unit, for example "OPS_SECRET_PUBLIC_API__" for the unit "public-api".
+// The two underscores divide the unit from the secret name, so the units
+// "api" and "api-db" do not share a variable for the usual names.
 func secretVarPrefix(unitID string) string {
-	return "OPS_SECRET_" + notVarCharRe.ReplaceAllString(strings.ToUpper(unitID), "_") + "_"
+	return "OPS_SECRET_" + notVarCharRe.ReplaceAllString(strings.ToUpper(unitID), "_") + "__"
 }
 
 // escape makes Compose read value literally: Compose replaces "$$" with "$"

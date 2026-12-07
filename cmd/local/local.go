@@ -20,9 +20,20 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// composeFilePath is the generated Compose file, relative to the repository
-// root. The directory has a .gitignore that excludes all its files.
-var composeFilePath = filepath.Join(".ops", "local", "compose.yaml")
+// composeDir is the directory of the generated Compose files, relative to
+// the repository root. It has a .gitignore that excludes all its files.
+var composeDir = filepath.Join(".ops", "local")
+
+// composeFilePath returns the generated Compose file of a mode, relative to
+// the repository root. Each mode has its own file: a command in the dev mode
+// and a command in the normal mode can run at the same time, and neither
+// reads the file of the other.
+func composeFilePath(dev bool) string {
+	if dev {
+		return filepath.Join(composeDir, "compose.dev.yaml")
+	}
+	return filepath.Join(composeDir, "compose.yaml")
+}
 
 var Command = &cobra.Command{
 	Use:   "local",
@@ -144,6 +155,8 @@ type session struct {
 	root     string
 	units    []pkglocal.DiscoveredUnit
 	rendered *pkglocal.Rendered
+	// file is the absolute path of the Compose file of this command.
+	file string
 }
 
 // loadProject returns the Compose project name of the repository. The
@@ -194,28 +207,46 @@ func prepare(dev bool) *session {
 	if err != nil {
 		log.Fatal("Failed to render the local environment", "err", err)
 	}
-	if err := writeComposeFile(root, rendered); err != nil {
+	file := filepath.Join(root, composeFilePath(dev))
+	if err := writeComposeFile(file, rendered); err != nil {
 		log.Fatal("Failed to write the Compose file", "err", err)
 	}
 
-	return &session{cfg: cfg, env: env, project: rendered.Compose.Name, root: root, units: units, rendered: rendered}
+	return &session{
+		cfg: cfg, env: env, project: rendered.Compose.Name, root: root,
+		units: units, rendered: rendered, file: file,
+	}
 }
 
-// writeComposeFile writes the Compose file and a .gitignore that keeps the
-// directory out of version control.
-func writeComposeFile(root string, rendered *pkglocal.Rendered) error {
+// writeComposeFile writes the Compose file at path and a .gitignore that
+// keeps the directory out of version control. It writes a temporary file and
+// renames it, so a command that runs at the same time reads a complete file.
+func writeComposeFile(path string, rendered *pkglocal.Rendered) error {
 	data, err := rendered.YAML()
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(root, composeFilePath)
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	dir := filepath.Dir(path)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	if err := os.WriteFile(filepath.Join(filepath.Dir(path), ".gitignore"), []byte("*\n"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("*\n"), 0o644); err != nil {
 		return err
 	}
-	return os.WriteFile(path, data, 0o600)
+
+	tmp, err := os.CreateTemp(dir, filepath.Base(path)+".*.tmp")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.Remove(tmp.Name()) }()
+	if _, err := tmp.Write(data); err != nil {
+		_ = tmp.Close()
+		return err
+	}
+	if err := tmp.Close(); err != nil {
+		return err
+	}
+	return os.Rename(tmp.Name(), path)
 }
 
 // requireServices fatals when a name is not a service of the environment.
@@ -235,7 +266,7 @@ func (s *session) requireServices(names []string) {
 // fileArgs returns the docker arguments of a command that needs the Compose
 // file.
 func (s *session) fileArgs(verb ...string) []string {
-	return fileArgs(s.project, s.root, filepath.Join(s.root, composeFilePath), verb...)
+	return fileArgs(s.project, s.root, s.file, verb...)
 }
 
 // secretEnv fetches the secrets of the selected units and returns them as
@@ -293,7 +324,9 @@ func fileArgs(project, root, file string, verb ...string) []string {
 }
 
 // projectArgs returns the docker arguments of a command that finds the
-// containers by the project name and does not read the Compose file.
+// containers by the project name and does not read the Compose file. With
+// --project-name and without --file, Docker Compose loads no Compose file,
+// so a compose.yaml of the repository has no effect on these commands.
 func projectArgs(project string, verb ...string) []string {
 	return append([]string{"compose", "--project-name", project}, verb...)
 }

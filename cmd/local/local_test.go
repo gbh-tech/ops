@@ -37,9 +37,9 @@ func TestSecretEnviron(t *testing.T) {
 	t.Parallel()
 
 	vars := []pkglocal.SecretVar{
-		{Unit: "api", Name: "DATABASE_URL", Var: "OPS_SECRET_API_DATABASE_URL"},
-		{Unit: "api", Name: "API_TOKEN", Var: "OPS_SECRET_API_API_TOKEN"},
-		{Unit: "worker", Name: "DATABASE_URL", Var: "OPS_SECRET_WORKER_DATABASE_URL"},
+		{Unit: "api", Name: "DATABASE_URL", Var: "OPS_SECRET_API__DATABASE_URL"},
+		{Unit: "api", Name: "API_TOKEN", Var: "OPS_SECRET_API__API_TOKEN"},
+		{Unit: "worker", Name: "DATABASE_URL", Var: "OPS_SECRET_WORKER__DATABASE_URL"},
 	}
 	values := map[string]map[string]string{
 		"api": {"DATABASE_URL": "postgres://a=b", "API_TOKEN": "t"},
@@ -47,10 +47,10 @@ func TestSecretEnviron(t *testing.T) {
 
 	got := secretEnviron(vars, values)
 	want := []string{
-		"OPS_SECRET_API_DATABASE_URL=postgres://a=b",
-		"OPS_SECRET_API_API_TOKEN=t",
+		"OPS_SECRET_API__DATABASE_URL=postgres://a=b",
+		"OPS_SECRET_API__API_TOKEN=t",
 		// The worker was not selected: its variable is set and empty.
-		"OPS_SECRET_WORKER_DATABASE_URL=",
+		"OPS_SECRET_WORKER__DATABASE_URL=",
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("secretEnviron = %v, want %v", got, want)
@@ -76,16 +76,31 @@ func TestWriteComposeFile(t *testing.T) {
 		Name:     "example",
 		Services: map[string]pkglocal.Service{"api": {Image: "example"}},
 	}}
-	if err := writeComposeFile(root, rendered); err != nil {
-		t.Fatalf("writeComposeFile returned an error: %v", err)
+	// Each mode has its own file, so two commands in different modes do
+	// not read the file of the other.
+	if composeFilePath(false) == composeFilePath(true) {
+		t.Fatal("the dev mode and the normal mode use the same Compose file")
 	}
-
-	data, err := os.ReadFile(filepath.Join(root, composeFilePath))
+	for _, dev := range []bool{false, true} {
+		path := filepath.Join(root, composeFilePath(dev))
+		if err := writeComposeFile(path, rendered); err != nil {
+			t.Fatalf("writeComposeFile returned an error: %v", err)
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(string(data), "name: example") {
+			t.Errorf("Compose file = %s", data)
+		}
+	}
+	// No temporary file stays in the directory.
+	entries, err := os.ReadDir(filepath.Join(root, ".ops", "local"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(data), "name: example") {
-		t.Errorf("Compose file = %s", data)
+	if len(entries) != 3 {
+		t.Errorf("the directory has %d entries, want the two Compose files and .gitignore", len(entries))
 	}
 	ignore, err := os.ReadFile(filepath.Join(root, ".ops", "local", ".gitignore"))
 	if err != nil || string(ignore) != "*\n" {
