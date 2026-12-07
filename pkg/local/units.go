@@ -83,6 +83,8 @@ func Discover(cfg *config.OpsConfig, env string) ([]DiscoveredUnit, error) {
 				Section: merged.AppSection,
 				Secrets: secrets,
 				Dev:     section.Dev,
+				// The same values as "ops build" for this environment.
+				BuildArgs: pkgapp.ResolveBuildArgs(appCfg, env),
 			},
 			AppConfig:   appCfg,
 			SecretsName: merged.SecretsName,

@@ -589,6 +589,11 @@ local:
 ```
 
 - A unit connects to a dependency by its name, for example the host `postgres`.
+- The image build of a unit gets the `build_args` of the `[global]` and
+  `[local]` sections, as `ops build` does. It does not get the
+  `build_secrets`.
+- A port entry with a host port range, such as `8000-8002:8000-8002`, takes
+  each port of the range.
 - ops publishes each port on `127.0.0.1` only. This includes a port without a
   host port, such as `"6379"`, for which Docker selects a free host port. An
   entry with an address that is not a loopback address, such as

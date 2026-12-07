@@ -358,3 +358,47 @@ func TestRenderPaths(t *testing.T) {
 		t.Errorf("dev mounts = %v, want %v", api.Volumes, want)
 	}
 }
+
+func TestRenderBuildArgs(t *testing.T) {
+	t.Parallel()
+
+	units := []Unit{{ID: "api", Root: "apps/api", BuildArgs: map[string]string{"BASE_TAG": "22", "PRICE": "US$5"}}}
+	rendered, err := Render(units, nil, Options{Project: "example", RepoRoot: "/repo"})
+	if err != nil {
+		t.Fatalf("Render returned an error: %v", err)
+	}
+	args := rendered.Compose.Services["api"].Build.Args
+	if args["BASE_TAG"] != "22" || args["PRICE"] != "US$$5" || len(args) != 2 {
+		t.Errorf("build args = %v, want the two values with an escaped $", args)
+	}
+}
+
+func TestRenderDependencyHostPortClaims(t *testing.T) {
+	t.Parallel()
+
+	opts := Options{Project: "example", RepoRoot: "/repo"}
+	units := []Unit{{ID: "a", Root: "apps/a", Section: pkgapp.AppSection{Port: 8001}}}
+
+	// An empty host part claims nothing, so two dependencies can use it.
+	free := map[string]config.LocalDependency{
+		"db":    {Image: "x", Ports: []string{"127.0.0.1::5432"}},
+		"cache": {Image: "x", Ports: []string{"127.0.0.1::6379", ":6380"}},
+	}
+	if _, err := Render(units, free, opts); err != nil {
+		t.Errorf("two dependencies without a host port: %v", err)
+	}
+
+	// A range claims each of its ports.
+	overlap := map[string]config.LocalDependency{"db": {Image: "x", Ports: []string{"8000-8002:8000-8002"}}}
+	if _, err := Render(units, overlap, opts); err == nil || !strings.Contains(err.Error(), "host port 8001") {
+		t.Errorf("a range that has the port of a unit: error = %v, want a conflict on 8001", err)
+	}
+	apart := map[string]config.LocalDependency{"db": {Image: "x", Ports: []string{"9000-9002:9000-9002"}}}
+	if _, err := Render(units, apart, opts); err != nil {
+		t.Errorf("a range apart from the port of the unit: %v", err)
+	}
+	bad := map[string]config.LocalDependency{"db": {Image: "x", Ports: []string{"9002-9000:9000-9002"}}}
+	if _, err := Render(units, bad, opts); err == nil || !strings.Contains(err.Error(), "not valid") {
+		t.Errorf("a reversed range: error = %v, want an error", err)
+	}
+}

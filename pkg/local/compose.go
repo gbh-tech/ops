@@ -33,6 +33,9 @@ type Unit struct {
 	Secrets []string
 	// Dev holds the dev mode overrides, or nil.
 	Dev *pkgapp.DevConfig
+	// BuildArgs are the build_args of the global section and the local
+	// section: the values that "ops build" gives to the image build.
+	BuildArgs map[string]string
 }
 
 // Options are the inputs of Render that do not come from a config file.
@@ -68,8 +71,9 @@ type Service struct {
 
 // Build is the build section of a unit service.
 type Build struct {
-	Context    string `yaml:"context"`
-	Dockerfile string `yaml:"dockerfile"`
+	Context    string            `yaml:"context"`
+	Dockerfile string            `yaml:"dockerfile"`
+	Args       map[string]string `yaml:"args,omitempty"`
 }
 
 // Healthcheck is the health check of a service.
@@ -232,6 +236,12 @@ func renderUnit(unit Unit, prefix string, opts Options, ports portOwners) (Servi
 		Entrypoint: escapeAll(section.EntryPoint),
 		Command:    escapeAll(section.Command),
 	}
+	if len(unit.BuildArgs) > 0 {
+		svc.Build.Args = map[string]string{}
+		for name, value := range unit.BuildArgs {
+			svc.Build.Args[name] = escape(value)
+		}
+	}
 
 	if len(section.Environment) > 0 || len(unit.Secrets) > 0 {
 		svc.Environment = map[string]string{}
@@ -332,7 +342,7 @@ func renderDependency(name string, dep config.LocalDependency, opts Options, por
 			// an address Docker publishes the port on all the interfaces.
 			spec = "127.0.0.1::" + spec
 		case 2:
-			if err := ports.claim(parts[0], name); err != nil {
+			if err := ports.claimSpec(parts[0], name); err != nil {
 				return Service{}, nil, err
 			}
 			spec = "127.0.0.1:" + spec
@@ -343,7 +353,7 @@ func renderDependency(name string, dep config.LocalDependency, opts Options, por
 					port, parts[0],
 				)
 			}
-			if err := ports.claim(parts[1], name); err != nil {
+			if err := ports.claimSpec(parts[1], name); err != nil {
 				return Service{}, nil, err
 			}
 		default:
@@ -385,6 +395,31 @@ func (p portOwners) claim(hostPort, owner string) error {
 		)
 	}
 	p[hostPort] = owner
+	return nil
+}
+
+// claimSpec claims the host part of a port entry of a dependency. An empty
+// host part claims nothing: Docker selects a free host port. A range such as
+// "8000-8002" claims each port of the range, so a port inside the range of
+// another service is a conflict.
+func (p portOwners) claimSpec(hostPart, owner string) error {
+	if hostPart == "" {
+		return nil
+	}
+	first, last, isRange := strings.Cut(hostPart, "-")
+	if !isRange {
+		return p.claim(hostPart, owner)
+	}
+	from, errFrom := strconv.Atoi(first)
+	to, errTo := strconv.Atoi(last)
+	if errFrom != nil || errTo != nil || from < 1 || to > 65535 || from > to {
+		return fmt.Errorf("the host port range %q is not valid", hostPart)
+	}
+	for port := from; port <= to; port++ {
+		if err := p.claim(strconv.Itoa(port), owner); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
