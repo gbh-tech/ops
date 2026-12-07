@@ -288,7 +288,7 @@ The operation commands are at the top level (`ops render`, `ops status`,
 `ops shell`, `ops cleanup`, `ops logs`, `ops vars`, `ops port-forward`,
 `ops db-proxy`). The `ops ecs <command>` form of these commands still works
 and prints a deprecation notice on stderr. `ops ecs deploy` is deprecated
-too: use `ops deploy`. `ops ecs secrets` does not change.
+too: use `ops deploy`. `ops ecs secrets` is deprecated: use `ops secrets list`.
 The `--app` flag is optional in single-repo mode and required in mono-repo mode
 (`repo_mode: mono` in `.ops/config.yaml`).
 Cluster names in `.ops/config.yaml` can include `{env}` placeholders (for example
@@ -437,13 +437,45 @@ the command does not read the current checkout.
 
 ### `secrets`
 
+`ops secret` is an alias of `ops secrets`.
+
 ```bash
-# Encrypt secrets
+# List the secrets of an app and their Secrets Manager references (ecs backend)
+ops secrets list --app api --env stage
+
+# Load the secrets of an environment into the current shell (ecs backend)
+eval "$(ops secrets export --app api --env local)"
+
+# Encrypt a werf secret file (werf backend)
 ops secrets encrypt --env production
 
-# Decrypt secrets
+# Decrypt a werf secret file (werf backend)
 ops secrets decrypt --env staging
 ```
+
+`ops secrets export` prints one `export NAME='value'` line for each entry of
+the `[<env>.secrets]` section of the app config. It fetches the values from
+AWS Secrets Manager with the AWS profile or session of the caller.
+
+- It reads the `[<env>.secrets]` section only. It does not read
+  `[global.secrets]`, which the deployed environments share.
+- It stops when the app config has no `[<env>]` section, or when the section
+  declares no secrets.
+- On an error it prints nothing on stdout and exits with a non-zero status, so
+  `eval` never loads a partial set of variables.
+- When stdout is a terminal it prints the variable names only.
+- The values exist in the memory of the shell only. The command writes no
+  file.
+
+A minimal section for a local environment, with the values in the secret
+`<name>/local`:
+
+```toml
+[local]
+secrets = ["DATABASE_URL", "API_TOKEN"]
+```
+
+The `--root` and `--custom` flags now belong to `encrypt` and `decrypt` only.
 
 ### Global flags
 

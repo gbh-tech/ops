@@ -1,6 +1,7 @@
 package secrets
 
 import (
+	ecscmd "ops/cmd/ecs"
 	"ops/pkg/config"
 
 	"charm.land/log/v2"
@@ -13,8 +14,9 @@ type secretsCommandOptions struct {
 }
 
 var Command = &cobra.Command{
-	Use:   "secrets",
-	Short: "Manage deployment/applications secrets stored in version control by the deployment provider (Werf, Ansible Vault, etc)",
+	Use:     "secrets",
+	Aliases: []string{"secret"},
+	Short:   "List and export the secrets of an app, and encrypt or decrypt the werf secret files",
 }
 
 // requireWerfProvider fatals with a clear message when the deployment provider
@@ -39,15 +41,27 @@ func secretsCommandFlags(cmd *cobra.Command) secretsCommandOptions {
 	}
 }
 
-func init() {
-	Command.PersistentFlags().StringP("env", "e", "", "Target environment")
-	Command.PersistentFlags().BoolP(
+// requireEnv returns the value of --env and fatals when it is empty. The flag
+// is a persistent flag of the group, and "encrypt" and "decrypt" accept
+// --root in its place, so Cobra cannot mark it as required.
+func requireEnv(cmd *cobra.Command) string {
+	env, _ := cmd.Flags().GetString("env")
+	if env == "" {
+		log.Fatal("required flag \"env\" not set")
+	}
+	return env
+}
+
+// addFileFlags registers the flags of the commands that work on the werf
+// secret files.
+func addFileFlags(cmd *cobra.Command) {
+	cmd.Flags().BoolP(
 		"root",
 		"r",
 		false,
 		"Encrypt/Decrypt the root credential file (.helm/secret-values.yaml)",
 	)
-	Command.PersistentFlags().BoolP(
+	cmd.Flags().BoolP(
 		"custom",
 		"c",
 		false,
@@ -55,8 +69,24 @@ func init() {
 	)
 
 	// No command reads --custom. Keep the flag so existing calls do not fail.
-	_ = Command.PersistentFlags().MarkDeprecated("custom", "it has no effect")
+	_ = cmd.Flags().MarkDeprecated("custom", "it has no effect")
+}
 
+func init() {
+	Command.PersistentFlags().StringP("env", "e", "", "Target environment")
+
+	addFileFlags(encryptCommand)
+	addFileFlags(decryptCommand)
+
+	listCommand := ecscmd.SecretsListCommand()
+	run := listCommand.Run
+	listCommand.Run = func(cmd *cobra.Command, args []string) {
+		requireEnv(cmd)
+		run(cmd, args)
+	}
+
+	Command.AddCommand(listCommand)
+	Command.AddCommand(exportCommand)
 	Command.AddCommand(encryptCommand)
 	Command.AddCommand(decryptCommand)
 }

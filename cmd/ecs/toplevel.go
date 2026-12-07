@@ -1,6 +1,9 @@
 package ecs
 
 import (
+	pkgapp "ops/pkg/app"
+	"ops/pkg/config"
+	pkgecs "ops/pkg/ecs"
 	"strings"
 	"time"
 
@@ -15,7 +18,7 @@ const (
 // movedCommands lists the "ops ecs" subcommands that also exist at the top
 // level ("ops render", "ops status", ...). "deploy" is not in the list:
 // cmd/deploy owns "ops deploy", which selects the backend. "secrets" is not
-// in the list: "ops secrets" already exists with another meaning.
+// in the list: its new name is "ops secrets list", which cmd/secrets owns.
 func movedCommands() []*cobra.Command {
 	return []*cobra.Command{
 		ecsRenderCmd,
@@ -103,4 +106,26 @@ func AddDeployFlags(c *cobra.Command) {
 // flags that AddDeployFlags registers.
 func RunDeploy(cmd *cobra.Command, args []string) {
 	ecsDeployCmd.Run(cmd, args)
+}
+
+// SecretsListCommand returns the "list" subcommand of "ops secrets". It has
+// the handler and the output of "ops ecs secrets". The --env flag comes from
+// the persistent flag of the "ops secrets" group.
+func SecretsListCommand() *cobra.Command {
+	c := &cobra.Command{
+		Use:   "list",
+		Short: ecsSecretsCmd.Short,
+		Args:  cobra.NoArgs,
+		Run:   ecsSecretsCmd.Run,
+	}
+	c.Flags().StringP("app", "a", "", appUsage)
+	return c
+}
+
+// LoadAppForSecrets loads the ops config and the app config for the commands
+// of the "ops secrets" group. It stops the process when the config is not an
+// ECS config on AWS, or when the app config is not valid.
+func LoadAppForSecrets(app, env, appConfigOverride string) (*config.OpsConfig, pkgapp.AppConfig, pkgecs.MergedConfig) {
+	appCfg, merged := loadAppForInspect(app, env, appConfigOverride)
+	return config.LoadConfig(), appCfg, merged
 }

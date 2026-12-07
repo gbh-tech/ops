@@ -142,13 +142,22 @@ func TestMovedEcsCommandsHaveTopLevelTwin(t *testing.T) {
 	if ecs == nil {
 		t.Fatal("ecs command not found")
 	}
-	notMoved := map[string]bool{"secrets": true}
+	// "ops ecs secrets" has a new name in the "ops secrets" group.
+	renamed := map[string][]string{"secrets": {"secrets", "list"}}
 
 	for _, sub := range ecs.Commands() {
 		name := sub.Name()
-		if notMoved[name] {
-			if sub.Deprecated != "" {
-				t.Errorf("ops ecs %s must not be deprecated yet", name)
+		if path, ok := renamed[name]; ok {
+			target, _, err := rootCmd.Find(path)
+			if err != nil || target.Name() != path[len(path)-1] {
+				t.Errorf("ops ecs %s has no twin at ops %s", name, strings.Join(path, " "))
+				continue
+			}
+			if sub.Deprecated == "" {
+				t.Errorf("ops ecs %s is not deprecated", name)
+			}
+			if target.Deprecated != "" {
+				t.Errorf("ops %s must not be deprecated", strings.Join(path, " "))
 			}
 			continue
 		}
