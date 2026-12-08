@@ -129,9 +129,17 @@ func TestForEnv(t *testing.T) {
 	})
 	t.Run("environment not in the map", func(t *testing.T) {
 		t.Parallel()
-		cfg := &OpsConfig{AWS: AWSConfig{Accounts: map[string]string{"stage": "222222222222"}}}
+		cfg := &OpsConfig{Provider: "aws", AWS: AWSConfig{Accounts: map[string]string{"stage": "222222222222"}}}
 		if _, err := cfg.ForEnv("production"); err == nil {
 			t.Fatal("ForEnv() error = nil, want an error")
+		}
+	})
+	t.Run("another cloud provider ignores aws.accounts", func(t *testing.T) {
+		t.Parallel()
+		cfg := &OpsConfig{Provider: "azure", AWS: AWSConfig{Accounts: map[string]string{"stage": "222222222222"}}}
+		got, err := cfg.ForEnv("production")
+		if err != nil || got != cfg {
+			t.Fatalf("ForEnv() = %p, %v; want the same config %p", got, err, cfg)
 		}
 	})
 }

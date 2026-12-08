@@ -113,6 +113,8 @@ registry:
   another account than the environment's.
 - `ops config --env <env>` prints the account, the ARNs and the registry URL of
   an environment.
+- Without `registry.account_id` or `registry.url`, each environment has its
+  registry in its own account: use `ops registry-login --env <env>`.
 
 ## Secrets
 

@@ -106,8 +106,6 @@ func loadECSCtx(env string) *ecsCtx {
 	ctx := context.Background()
 	awsCfg := aws.NewAWSConfig(ctx, cfg.AWS.Region, cfg.AWS.Profile)
 
-	// With one account per environment, the credentials must be those of the
-	// environment's account, so a command never changes another environment.
 	if cfg.AWS.HasAccounts() {
 		if err := aws.CheckAccount(ctx, sts.NewFromConfig(awsCfg), cfg.AWS.AccountId, env); err != nil {
 			log.Fatal("Wrong AWS account for this environment", "env", env, "err", err)

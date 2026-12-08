@@ -7,6 +7,7 @@ import (
 	pkgconfig "ops/pkg/config"
 	"ops/pkg/utils"
 	"sort"
+	"strings"
 
 	"charm.land/lipgloss/v2"
 	"charm.land/lipgloss/v2/table"
@@ -74,17 +75,13 @@ account, the ARNs and the registry URL of that environment.`,
 		} else {
 			env = cfg.Env
 		}
-		// With aws.accounts and no environment, the ARNs and the default
-		// registry URL depend on an account that is not chosen yet.
 		perEnv := func(v string) string {
-			if cfg.AWS.HasAccounts() && cfg.AWS.AccountId == "" {
+			if cfg.AWS.HasAccounts() && cfg.AWS.AccountId == "" && !strings.HasPrefix(v, "arn:") {
 				return "- (pass --env)"
 			}
 			return utils.OrDash(v)
 		}
 
-		// registry.account_id or registry.url name the registry without an
-		// environment; otherwise it is in the environment's account.
 		registryURL := cfg.RegistryURL()
 		if registryURL == "" {
 			registryURL = perEnv("")

@@ -40,22 +40,10 @@ k8s:
 #   # ECR repository path template for ECS images. Supports {env} and {service}.
 #   # Defaults to "{env}/{service}" when omitted.
 #   repository: "application/{service}"
-#   # Optional: the account of the registry, when it is not the account the
-#   # environment deploys to, for example a shared account that holds the
-#   # images of every environment. Set it or `url`, not both.
-#   account_id: "111111111111"
 aws:
   profile: "gbh"  # optional; omit when using env vars, IAM role, or instance profile
   account_id: "091791791455"
   region: "us-east-1"
-  # With one AWS account per environment, replace `account_id` with
-  # `accounts`; a config sets one or the other. Every environment that ops
-  # deploys needs an entry: there is no fallback. The ARNs and the default
-  # registry URL then use the account of the environment, and ECS commands
-  # stop when the AWS credentials belong to another account.
-  # accounts:
-  #   stage: "222222222222"
-  #   production: "444444444444"
 
 # Settings for catalog units of kind "lambda". ops does not deploy Lambda
 # functions; `ops drift` reads them, and needs to know how they are named.

@@ -8,15 +8,10 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sts"
 )
 
-// CallerIdentityAPI is the part of the STS client that CheckAccount uses.
 type CallerIdentityAPI interface {
 	GetCallerIdentity(ctx context.Context, params *sts.GetCallerIdentityInput, optFns ...func(*sts.Options)) (*sts.GetCallerIdentityOutput, error)
 }
 
-// CheckAccount returns an error when the credentials behind client belong to
-// another account than want, the account that the environment env deploys
-// to. It stops a command run with the credentials of one environment from
-// changing another one.
 func CheckAccount(ctx context.Context, client CallerIdentityAPI, want, env string) error {
 	out, err := client.GetCallerIdentity(ctx, &sts.GetCallerIdentityInput{})
 	if err != nil {

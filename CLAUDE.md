@@ -72,17 +72,7 @@ changesets / commitlint tooling).
   defaults to `{env}/{service}`. Use `cfg.CloudProvider()`,
   `cfg.DeploymentProvider()`, `cfg.RegistryType()`, `cfg.RegistryURL()`, and
   `cfg.RegistryRepository()` from call sites instead of reading the
-  raw fields directly.
-- **One AWS account per environment**: `aws.accounts` maps each environment
-  to its account and replaces `aws.account_id` (a config sets one or the
-  other; `AWSConfig.Validate` enforces it). A command that takes an
-  environment loads the config with `config.LoadConfigFor(env)`, or calls
-  `cfg.ForEnv(env)`, before it derives an ARN or the registry URL: the copy it
-  returns has `aws.account_id` set to the environment's account, so
-  `BaseConfigFor`, `ResolvedSecretArnPrefix` and `RegistryURL` need no change.
-  `registry.account_id` names the registry's account when it is shared.
-  `loadECSCtx` checks the credentials' account against it with
-  `aws.CheckAccount`. The `ops config`
+  raw fields directly. The `ops config`
   command prints the resolved settings for the current invocation. New
   providers slot in by adding a package under `pkg/` and a block under
   `OpsConfig` plus an entry in `definedCloudBlocks` /

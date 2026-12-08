@@ -267,6 +267,9 @@ ops registry-login
 
 # Login to an explicit registry URL
 ops registry-login --url 123456789012.dkr.ecr.us-east-1.amazonaws.com
+
+# Login to the registry of an environment (aws.accounts without registry.account_id)
+ops registry-login --env stage
 ```
 
 The login token comes from the region `aws.region` of the config. An explicit

@@ -6,8 +6,6 @@ import (
 	"ops/pkg/config"
 )
 
-// With aws.accounts, the config that ForEnv returns gives each environment
-// the ARNs of its own account, and the registry stays in registry.account_id.
 func TestBaseConfigForWithAccounts(t *testing.T) {
 	t.Parallel()
 	cfg := &config.OpsConfig{
