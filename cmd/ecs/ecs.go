@@ -1051,8 +1051,9 @@ The command connects to the first running task of the service and executes the g
 Invoke this command as 'ops ecs shell' to open an interactive shell session instead.
 
 Give the command after "--", or as one string with --command. ops joins the
-arguments after "--" into one string and puts an argument that has white space
-in single quotes.
+arguments after "--" into one string. An argument that has white space or a
+character with a meaning for a shell goes in single quotes, so it arrives
+literal.
 
 Example:
   ops ecs run --app my-app --env stage -- ls -la /app

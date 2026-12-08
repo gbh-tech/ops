@@ -3,6 +3,7 @@ package ecs
 import (
 	"errors"
 	"fmt"
+	"regexp"
 	"strings"
 )
 
@@ -39,10 +40,15 @@ func runCommand(flagCommand string, args []string, dashAt int, interactive bool)
 	}
 }
 
+// safeArgument matches an argument that needs no quotes: no character in it
+// has a meaning for a shell or for a parser that splits a command line.
+var safeArgument = regexp.MustCompile(`^[A-Za-z0-9_@%+=:,./-]+$`)
+
 // joinCommand makes one command string from separate arguments. ECS Exec
-// takes the command as one string, so an argument that has white space goes
-// in single quotes, the form that --command "sh -c 'echo hello'" uses. An
-// argument that has a single quote cannot go in single quotes: the caller
+// takes the command as one string. Each argument that has a character outside
+// the safe set goes in single quotes, the form that
+// --command "sh -c 'echo hello'" uses, so the argument arrives literal.
+// An argument that has a single quote cannot go in single quotes: the caller
 // must write the full string with --command.
 func joinCommand(args []string) (string, error) {
 	parts := make([]string, 0, len(args))
@@ -50,10 +56,10 @@ func joinCommand(args []string) (string, error) {
 		switch {
 		case strings.Contains(arg, "'"):
 			return "", fmt.Errorf("the argument %q has a single quote; give the full command with --command", arg)
-		case arg == "" || strings.ContainsAny(arg, " \t\n\""):
-			parts = append(parts, "'"+arg+"'")
-		default:
+		case safeArgument.MatchString(arg):
 			parts = append(parts, arg)
+		default:
+			parts = append(parts, "'"+arg+"'")
 		}
 	}
 	return strings.Join(parts, " "), nil
