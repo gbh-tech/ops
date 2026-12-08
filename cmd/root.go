@@ -6,7 +6,6 @@ import (
 	"ops/cmd/deploy"
 	"ops/cmd/drift"
 	ecscmd "ops/cmd/ecs"
-	"ops/cmd/env"
 	"ops/cmd/git"
 	imagecmd "ops/cmd/image"
 	"ops/cmd/kube"
@@ -89,14 +88,11 @@ func init() {
 
 	rootCmd.AddCommand(configcmd.Command)
 	rootCmd.AddCommand(catalog.Command)
-	rootCmd.AddCommand(env.Command)
 	rootCmd.AddCommand(kube.ConfigCommand)
 	rootCmd.AddCommand(git.GetTicketIDCommand)
-	rootCmd.AddCommand(git.TagCleanerCommand)
 	rootCmd.AddCommand(registry.LoginCommand)
 	rootCmd.AddCommand(deploy.Command)
 	rootCmd.AddCommand(drift.Command)
-	rootCmd.AddCommand(ecscmd.Command)
 	rootCmd.AddCommand(secrets.Command)
 	rootCmd.AddCommand(imagecmd.BuildCommand)
 	rootCmd.AddCommand(imagecmd.PushCommand)

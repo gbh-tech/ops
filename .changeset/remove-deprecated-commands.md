@@ -1,0 +1,11 @@
+---
+"@gbh-tech/ops": major
+---
+
+Remove the commands and flags that version 1.23.0 deprecated. Version 1.23.0 has each old form and its replacement, so change a repository to 1.23.0 first, replace each form, and then change it to 2.x. `docs/upgrading.md` has the procedure.
+
+- `ops ecs <command>` is removed. Use the top-level command: `ops deploy`, `ops render`, `ops status`, `ops wait`, `ops rollback`, `ops db-migrate`, `ops schedule-run`, `ops run`, `ops shell`, `ops cleanup`, `ops logs`, `ops vars`, `ops port-forward`, `ops db-proxy`. `ops ecs secrets` is `ops secrets list`.
+- `ops env` is removed. `ops config` prints the environment with the other settings.
+- `ops tag-cleaner` is removed. It listed tags and deleted nothing.
+- `ops secrets --custom` is removed. It had no effect.
+- `--root` is a flag of `ops secrets encrypt` and `ops secrets decrypt`, not of the group. `ops secrets --root encrypt` stops with an error: use `ops secrets encrypt --root`.

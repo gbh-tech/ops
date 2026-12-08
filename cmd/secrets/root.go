@@ -55,24 +55,16 @@ func requireEnv(cmd *cobra.Command) string {
 func init() {
 	Command.PersistentFlags().StringP("env", "e", "", "Target environment")
 
-	// --root and --custom apply to "encrypt" and "decrypt" only. They stay
-	// persistent because existing calls put them before the subcommand
-	// ("ops secrets --root encrypt"). A major release can make them local.
-	Command.PersistentFlags().BoolP(
-		"root",
-		"r",
-		false,
-		"Encrypt/Decrypt the root credential file (.helm/secret-values.yaml); encrypt and decrypt only",
-	)
-	Command.PersistentFlags().BoolP(
-		"custom",
-		"c",
-		false,
-		"Encrypt/Decrypt additional custom credential files",
-	)
-
-	// No command reads --custom. Keep the flag so existing calls do not fail.
-	_ = Command.PersistentFlags().MarkDeprecated("custom", "it has no effect")
+	// --root applies to "encrypt" and "decrypt" only, so each of the two
+	// declares it.
+	for _, c := range []*cobra.Command{encryptCommand, decryptCommand} {
+		c.Flags().BoolP(
+			"root",
+			"r",
+			false,
+			"Encrypt/Decrypt the root credential file (.helm/secret-values.yaml)",
+		)
+	}
 
 	listCommand := ecscmd.SecretsListCommand()
 	run := listCommand.Run

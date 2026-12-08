@@ -15,8 +15,8 @@ See [llms.txt](../llms.txt) for the URL of a file at a release tag.
    Taskfile, the Dockerfiles, the scripts, and `.tool-versions`.
 2. Read the sections of the changelog between the current version and the new
    version.
-3. Search the repository for the deprecated forms in
-   [Deprecated commands](#deprecated-commands). Include the workflows, the
+3. Search the repository for the removed forms in
+   [Removed commands](#removed-commands). Include the workflows, the
    Taskfile, the scripts, the documents, and the agent files (`AGENTS.md`,
    `CLAUDE.md`, the skills).
 4. Find each use that [Changes that can stop a script](#changes-that-can-stop-a-script)
@@ -24,11 +24,11 @@ See [llms.txt](../llms.txt) for the URL of a file at a release tag.
 5. Before the version change, save what a deployment applies for each app and
    each environment. Use the command of the installed version:
    - ecs: `ops render --app <app> --env <env>`, or `ops ecs render` with the
-     same flags on a version that has no `ops render`.
+     same flags on a version before 1.23.0, which has no `ops render`.
    - werf: `ops deploy werf --command render --env <env>`.
 6. Change the version in each place that step 1 found. Install the new version
    on your machine.
-7. Replace each deprecated form. Confirm each replacement with
+7. Replace each removed form. Confirm each replacement with
    `ops <command> --help` of the new version.
 8. Run `ops config` and `ops catalog`. Run the render command of step 5 again
    with the new version, and compare the output with step 5. Explain each
@@ -38,12 +38,14 @@ See [llms.txt](../llms.txt) for the URL of a file at a release tag.
 
 Do not deploy as a part of the upgrade unless the user asks for a deployment.
 
-## Deprecated commands
+## Removed commands
 
-A deprecated command still operates and prints a notice on stderr. Its stdout
-does not change. The next major version can remove it.
+Version 2.0 removed these forms. Version 1.23.0 has each of them and its
+replacement, and prints a deprecation notice on stderr for the old form. To
+upgrade from a version before 1.23.0, change the version to 1.23.0 first,
+replace each form, and then change the version to 2.x.
 
-| Deprecated form | Replacement |
+| Removed form | Replacement |
 | --------------- | ----------- |
 | `ops ecs deploy` | `ops deploy` |
 | `ops ecs render`, `ops ecs status`, `ops ecs wait`, `ops ecs rollback`, `ops ecs logs`, `ops ecs vars` | The same name at the top level, for example `ops status` |
@@ -51,16 +53,16 @@ does not change. The next major version can remove it.
 | `ops ecs secrets` | `ops secrets list` |
 | `ops env` | `ops config`. See the note below |
 | `ops tag-cleaner` | None. The command lists tags and deletes nothing |
-| `ops secrets --custom` | Remove the flag. It has no effect |
+| `ops secrets --custom` | Remove the flag. It had no effect |
+| `ops secrets --root encrypt`, `ops secrets --root decrypt` | `ops secrets encrypt --root`, `ops secrets decrypt --root` |
 
-The flags of a replacement are the flags of the deprecated form.
+The flags of a replacement are the flags of the removed form.
 
-`ops env` writes one log line on stderr and nothing on stdout, so a script
-cannot read an environment name from it. The line has the value of `--env`,
-or, without the flag, `env` of the ops config or the variable `OPS_ENV`.
-Remove the call. `ops config` shows `env` with the other settings.
+`ops env` wrote one log line on stderr and nothing on stdout, so a script
+could not read an environment name from it. Remove the call. `ops config`
+shows `env` with the other settings.
 
-These forms are not deprecated, and a shorter form exists on the werf backend:
+These forms stay in version 2.0, and a shorter form exists on the werf backend:
 
 | Form | Shorter form |
 | ---- | ------------ |
@@ -69,7 +71,7 @@ These forms are not deprecated, and a shorter form exists on the werf backend:
 | `ops deploy werf --command dismiss` | `ops destroy` |
 
 Search patterns for step 3: `ops ecs `, `ops env`, `ops tag-cleaner`,
-`ops deploy werf`, and `--custom`.
+`ops deploy werf`, `--custom`, and `secrets --root`.
 
 ## Changes that can stop a script
 

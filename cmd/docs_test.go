@@ -78,7 +78,12 @@ func TestAgentDocsNameExistingCommands(t *testing.T) {
 		}
 		for _, command := range docCommands(string(data)) {
 			current := rootCmd
-			for _, token := range strings.Fields(command) {
+			tokens := strings.Fields(command)
+			if len(tokens) > 0 && slices.Contains(removedCommands, tokens[0]) {
+				// The upgrade guide names a removed command and its replacement.
+				continue
+			}
+			for _, token := range tokens {
 				if strings.HasPrefix(token, "-") || !current.HasSubCommands() {
 					break
 				}
