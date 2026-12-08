@@ -60,9 +60,10 @@ changesets / commitlint tooling).
   only for the active cloud provider.
 - The repo's own `.ops/config.yaml` is checked in and doubles as the example
   config; Werf/Helm values live under `.helm/`.
-- **Provider dispatch pattern**: cloud (`aws`/`azure`/`gcp`) and deployment
-  (`ecs`/`werf`/`ansible`) providers are inferred from which provider blocks
-  are defined in the config (`aws:`, `azure:`, `ecs:`, `werf:`, …). When
+- **Provider dispatch pattern**: cloud (`aws`/`azure`) and deployment
+  (`ecs`/`werf`) providers are inferred from which provider blocks
+  are defined in the config (`aws:`, `azure:`, `ecs:`, `werf:`). The values
+  `gcp` and `ansible` are accepted and have no implementation. When
   multiple blocks coexist, the active provider is chosen by the top-level
   `provider:` / `deployment:` keys in the config or by the persistent
   `--provider` / `--deployment` CLI flags. The registry kind and URL are

@@ -26,12 +26,12 @@ func RegisterGlobalFlags(cmd *cobra.Command) {
 	cmd.PersistentFlags().String(
 		"provider",
 		"",
-		"Active cloud provider (aws|azure|gcp); overrides provider in config",
+		"Active cloud provider (aws|azure); overrides provider in config",
 	)
 	cmd.PersistentFlags().String(
 		"deployment",
 		"",
-		"Active deployment tool (ecs|werf|ansible); overrides deployment in config",
+		"Active deployment tool (ecs|werf); overrides deployment in config",
 	)
 	cmd.PersistentFlags().StringP(
 		"app-config",
