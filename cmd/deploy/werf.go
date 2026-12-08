@@ -45,6 +45,11 @@ func runWerf(cfg *config.OpsConfig, command, env, repo string) {
 	if env == "" {
 		env = cfg.Env
 	}
+	scoped, err := cfg.ForEnv(env)
+	if err != nil {
+		log.Fatal("No AWS account for this environment. Add it to aws.accounts in the ops config.", "env", env, "err", err)
+	}
+	cfg = scoped
 
 	if repo == "" {
 		repo = utils.GetFullRegistryRepositoryURL(

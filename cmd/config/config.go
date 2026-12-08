@@ -6,6 +6,8 @@ package config
 import (
 	pkgconfig "ops/pkg/config"
 	"ops/pkg/utils"
+	"sort"
+	"strings"
 
 	"charm.land/lipgloss/v2"
 	"charm.land/lipgloss/v2/table"
@@ -55,25 +57,64 @@ var Command = &cobra.Command{
 This is useful for confirming which cloud / deployment provider is in
 effect, what the derived registry URL and ARN prefixes look like, and
 which environment / apps_dir will be used. Honours --provider and
---deployment overrides.`,
+--deployment overrides.
+
+With aws.accounts (one AWS account per environment), pass --env to see the
+account, the ARNs and the registry URL of that environment.`,
+	Example: `  ops config
+  ops config --env production`,
 	Run: func(cmd *cobra.Command, args []string) {
 		cfg := pkgconfig.LoadConfig()
+		env, _ := cmd.Flags().GetString("env")
+		if env != "" {
+			scoped, err := cfg.ForEnv(env)
+			if err != nil {
+				log.Fatal("No AWS account for this environment. Add it to aws.accounts in the ops config.", "env", env, "err", err)
+			}
+			cfg = scoped
+		} else {
+			env = cfg.Env
+		}
+		perEnv := func(v string) string {
+			if cfg.AWS.HasAccounts() && cfg.AWS.AccountId == "" && !strings.HasPrefix(v, "arn:") {
+				return "- (pass --env)"
+			}
+			return utils.OrDash(v)
+		}
+
+		registryURL := cfg.RegistryURL()
+		if registryURL == "" {
+			registryURL = perEnv("")
+		}
 
 		rows := [][]string{
-			{"env", cfg.Env},
+			{"env", utils.OrDash(env)},
 			{"repo_mode", repoModeOrDefault(cfg)},
 			{"apps_dir", cfg.AppsDirPath()},
 			{"provider", cfg.CloudProvider()},
 			{"deployment", cfg.DeploymentProvider()},
 			{"registry.type", cfg.RegistryType()},
-			{"registry.url", cfg.RegistryURL()},
+			{"registry.url", registryURL},
 			{"registry.repository", cfg.RegistryRepository()},
 		}
 
 		switch cfg.CloudProvider() {
 		case "aws":
+			if cfg.Registry.AccountId != "" {
+				rows = append(rows, []string{"registry.account_id", cfg.Registry.AccountId})
+			}
+			if cfg.AWS.HasAccounts() {
+				envs := make([]string, 0, len(cfg.AWS.Accounts))
+				for name := range cfg.AWS.Accounts {
+					envs = append(envs, name)
+				}
+				sort.Strings(envs)
+				for _, name := range envs {
+					rows = append(rows, []string{"aws.accounts." + name, cfg.AWS.Accounts[name]})
+				}
+			}
 			rows = append(rows,
-				[]string{"aws.account_id", cfg.AWS.AccountId},
+				[]string{"aws.account_id", perEnv(cfg.AWS.AccountId)},
 				[]string{"aws.region", cfg.AWS.Region},
 				[]string{"aws.profile", utils.OrDash(cfg.AWS.Profile)},
 			)
@@ -89,9 +130,9 @@ which environment / apps_dir will be used. Honours --provider and
 			rows = append(rows,
 				[]string{"ecs.cluster", cfg.ECS.Cluster},
 				[]string{"ecs.capacity_provider", utils.OrDash(cfg.ECS.CapacityProvider)},
-				[]string{"ecs.execution_role", utils.OrDash(cfg.ECS.ResolvedExecutionRole(cfg.AWS))},
-				[]string{"ecs.task_role", utils.OrDash(cfg.ECS.ResolvedTaskRole(cfg.AWS))},
-				[]string{"ecs.secret_arn_prefix", utils.OrDash(cfg.ECS.ResolvedSecretArnPrefix(cfg.AWS))},
+				[]string{"ecs.execution_role", perEnv(cfg.ECS.ResolvedExecutionRole(cfg.AWS))},
+				[]string{"ecs.task_role", perEnv(cfg.ECS.ResolvedTaskRole(cfg.AWS))},
+				[]string{"ecs.secret_arn_prefix", perEnv(cfg.ECS.ResolvedSecretArnPrefix(cfg.AWS))},
 			)
 		case "werf":
 			rows = append(rows,
@@ -116,6 +157,10 @@ which environment / apps_dir will be used. Honours --provider and
 			log.Fatal("Failed to render config", "err", err)
 		}
 	},
+}
+
+func init() {
+	Command.Flags().StringP("env", "e", "", "Show the settings of this environment (its account, with aws.accounts)")
 }
 
 func repoModeOrDefault(c *pkgconfig.OpsConfig) string {

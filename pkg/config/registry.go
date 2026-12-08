@@ -1,6 +1,9 @@
 package config
 
-import "fmt"
+import (
+	"errors"
+	"fmt"
+)
 
 // RegistryConfig holds optional overrides for the container image registry.
 // In normal use the registry kind and URL are derived from the active cloud
@@ -9,7 +12,21 @@ import "fmt"
 // account or region.
 type RegistryConfig struct {
 	URL        string `mapstructure:"url"`
+	AccountId  string `mapstructure:"account_id"`
 	Repository string `mapstructure:"repository"`
+}
+
+func (c RegistryConfig) Validate() error {
+	if c.AccountId == "" {
+		return nil
+	}
+	if c.URL != "" {
+		return errors.New("set registry.url or registry.account_id, not both")
+	}
+	if !awsAccountIdRegex.MatchString(c.AccountId) {
+		return fmt.Errorf("registry.account_id %q does not seem to be a valid AWS account ID", c.AccountId)
+	}
+	return nil
 }
 
 // RegistryRepository returns the ECR repository path template. The
@@ -40,10 +57,14 @@ func registryTypeForCloud(cloud string) string {
 func deriveRegistryURL(cloud string, config *OpsConfig) string {
 	switch cloud {
 	case "aws":
-		if config.AWS.AccountId == "" || config.AWS.Region == "" {
+		account := config.Registry.AccountId
+		if account == "" {
+			account = config.AWS.AccountId
+		}
+		if account == "" || config.AWS.Region == "" {
 			return ""
 		}
-		return fmt.Sprintf("%s.dkr.ecr.%s.amazonaws.com", config.AWS.AccountId, config.AWS.Region)
+		return fmt.Sprintf("%s.dkr.ecr.%s.amazonaws.com", account, config.AWS.Region)
 	}
 	return ""
 }

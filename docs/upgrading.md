@@ -108,3 +108,7 @@ version does not know the `[<env>.dev]` table, so it stops on a file that has
 This rule applies to each new key of `deploy/config.toml`. A new section of
 `.ops/config.yaml`, such as `secrets:` or `local:`, does not stop an older
 version: that version ignores it.
+
+`aws.accounts` is an exception. It replaces `aws.account_id`, and a version
+that does not know it stops on a config without `aws.account_id`. Change the
+ops version first, then move from `aws.account_id` to `aws.accounts`.

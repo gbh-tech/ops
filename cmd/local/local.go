@@ -276,7 +276,18 @@ func (s *session) secretEnv(selected []string) []string {
 	if len(s.rendered.SecretVars) == 0 {
 		return nil
 	}
-	store, err := secretstore.ForConfig(s.cfg)
+	cfg := s.cfg
+	provider, err := cfg.Secrets.ResolvedProvider()
+	if err != nil {
+		log.Fatal("Invalid secrets config", "err", err)
+	}
+	if provider == config.SecretsProviderAWS {
+		cfg, err = cfg.ForEnv(s.env)
+		if err != nil {
+			log.Fatal("No AWS account for the local environment. Add it to aws.accounts in the ops config.", "env", s.env, "err", err)
+		}
+	}
+	store, err := secretstore.ForConfig(cfg)
 	if err != nil {
 		log.Fatal("Invalid secrets config", "err", err)
 	}
