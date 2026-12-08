@@ -276,16 +276,15 @@ func (s *session) secretEnv(selected []string) []string {
 	if len(s.rendered.SecretVars) == 0 {
 		return nil
 	}
-	cfg := s.cfg
-	provider, err := cfg.Secrets.ResolvedProvider()
-	if err != nil {
-		log.Fatal("Invalid secrets config", "err", err)
+	values := map[string]map[string]string{}
+	units := unitsWithSecrets(s.units, selected)
+	if len(units) == 0 {
+		return secretEnviron(s.rendered.SecretVars, values)
 	}
-	if provider == config.SecretsProviderAWS {
-		cfg, err = cfg.ForEnv(s.env)
-		if err != nil {
-			log.Fatal("No AWS account for the local environment. Add it to aws.accounts in the ops config.", "env", s.env, "err", err)
-		}
+
+	cfg, err := secretConfig(s.cfg, s.env)
+	if err != nil {
+		log.Fatal("No AWS account for the local environment. Add it to aws.accounts in the ops config.", "env", s.env, "err", err)
 	}
 	store, err := secretstore.ForConfig(cfg)
 	if err != nil {
@@ -293,11 +292,7 @@ func (s *session) secretEnv(selected []string) []string {
 	}
 
 	ctx := context.Background()
-	values := map[string]map[string]string{}
-	for _, unit := range s.units {
-		if len(unit.Secrets) == 0 || !isSelected(selected, unit.ID) {
-			continue
-		}
+	for _, unit := range units {
 		specs, err := store.Resolve(unit.AppConfig, s.env, unit.SecretsName)
 		if err != nil {
 			log.Fatal("Cannot resolve the secrets", "unit", unit.ID, "err", err)
@@ -310,6 +305,27 @@ func (s *session) secretEnv(selected []string) []string {
 		values[unit.ID] = unitValues
 	}
 	return secretEnviron(s.rendered.SecretVars, values)
+}
+
+func unitsWithSecrets(units []pkglocal.DiscoveredUnit, selected []string) []pkglocal.DiscoveredUnit {
+	out := []pkglocal.DiscoveredUnit{}
+	for _, unit := range units {
+		if len(unit.Secrets) > 0 && isSelected(selected, unit.ID) {
+			out = append(out, unit)
+		}
+	}
+	return out
+}
+
+func secretConfig(cfg *config.OpsConfig, env string) (*config.OpsConfig, error) {
+	provider, err := cfg.Secrets.ResolvedProvider()
+	if err != nil {
+		return nil, err
+	}
+	if provider != config.SecretsProviderAWS {
+		return cfg, nil
+	}
+	return cfg.ForEnv(env)
 }
 
 func isSelected(selected []string, unit string) bool {
