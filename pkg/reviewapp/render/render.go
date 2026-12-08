@@ -23,7 +23,7 @@ func Unit(appCfg app.AppConfig, env string, defaults pkgecs.BaseDefaults, secret
 	if err != nil {
 		return state.UnitSpec{}, err
 	}
-	secrets, err := pkgecs.ResolveSecrets(appCfg, env, merged.SecretsName, secretARNPrefix)
+	secrets, err := pkgecs.ResolveSecrets(appCfg, env, merged.SecretPath, secretARNPrefix)
 	if err != nil {
 		return state.UnitSpec{}, err
 	}

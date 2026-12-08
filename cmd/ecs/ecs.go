@@ -408,7 +408,7 @@ var ecsDeployCmd = &cobra.Command{
 		ec := loadECSCtx(env)
 		requireAppInMonoRepo(ec.cfg, app)
 		appCfg, merged, names := loadApp(ec, app, env, appConfigOverride)
-		secrets, err := pkgecs.ResolveSecrets(appCfg, env, merged.SecretsName, ec.base.ECS.SecretArnPrefix)
+		secrets, err := pkgecs.ResolveSecrets(appCfg, env, merged.SecretPath, ec.base.ECS.SecretArnPrefix)
 		if err != nil {
 			log.Fatal("Invalid secrets config", "err", err)
 		}
@@ -565,7 +565,7 @@ var ecsRenderCmd = &cobra.Command{
 			log.Fatal("Invalid app config", "path", path, "err", err)
 		}
 		names := pkgecs.ComputeNames(merged, env, base.ECS.Cluster)
-		secrets, err := pkgecs.ResolveSecrets(appCfg, env, merged.SecretsName, base.ECS.SecretArnPrefix)
+		secrets, err := pkgecs.ResolveSecrets(appCfg, env, merged.SecretPath, base.ECS.SecretArnPrefix)
 		if err != nil {
 			log.Fatal("Invalid secrets config", "err", err)
 		}
@@ -935,7 +935,7 @@ var ecsSecretsCmd = &cobra.Command{
 		cfg := config.LoadConfigFor(env)
 		ensureEcsOnAws(cfg)
 		appCfg, merged := loadAppForInspect(app, env, appConfigOverride)
-		secrets, err := pkgecs.ResolveSecrets(appCfg, env, merged.SecretsName, cfg.ECS.ResolvedSecretArnPrefix(cfg.AWS))
+		secrets, err := pkgecs.ResolveSecrets(appCfg, env, merged.SecretPath, cfg.ECS.ResolvedSecretArnPrefix(cfg.AWS))
 		if err != nil {
 			log.Fatal("Invalid secrets config", "err", err)
 		}

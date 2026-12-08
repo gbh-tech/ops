@@ -53,8 +53,8 @@ func ForConfig(cfg *config.OpsConfig) (*Store, error) {
 
 // Resolve returns the secrets that the [env] section of the app config
 // declares, with the identifiers of the provider of the store.
-func (s *Store) Resolve(appCfg pkgapp.AppConfig, env, serviceName string) ([]pkgapp.EnvSecretSpec, error) {
-	specs, err := pkgapp.ResolveEnvSecretSpecs(appCfg, env, serviceName, s.ArnPrefix)
+func (s *Store) Resolve(appCfg pkgapp.AppConfig, env string, path pkgapp.SecretPath) ([]pkgapp.EnvSecretSpec, error) {
+	specs, err := pkgapp.ResolveEnvSecretSpecs(appCfg, env, path, s.ArnPrefix)
 	if err != nil {
 		return nil, err
 	}

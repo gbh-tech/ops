@@ -109,7 +109,7 @@ func TestForConfigAWS(t *testing.T) {
 		t.Errorf("Provider = %q, want aws", store.Provider)
 	}
 
-	specs, err := store.Resolve(testAppConfig(), "local", "example-app")
+	specs, err := store.Resolve(testAppConfig(), "local", defaultSecretPath(t, "example-app"))
 	if err != nil {
 		t.Fatalf("Resolve returned an error: %v", err)
 	}
@@ -122,7 +122,7 @@ func TestForConfigAWS(t *testing.T) {
 		t.Errorf("Resolve =\n%+v\nwant\n%+v", specs, want)
 	}
 
-	if _, err := store.Resolve(testAppConfig(), "witharn", "example-app"); err != nil {
+	if _, err := store.Resolve(testAppConfig(), "witharn", defaultSecretPath(t, "example-app")); err != nil {
 		t.Errorf("the aws provider must accept an ARN reference: %v", err)
 	}
 }
@@ -142,7 +142,7 @@ func TestForConfigOnePassword(t *testing.T) {
 		t.Fatalf("ForConfig returned an error: %v", err)
 	}
 
-	specs, err := store.Resolve(testAppConfig(), "local", "example-app")
+	specs, err := store.Resolve(testAppConfig(), "local", defaultSecretPath(t, "example-app"))
 	if err != nil {
 		t.Fatalf("Resolve returned an error: %v", err)
 	}
@@ -154,7 +154,7 @@ func TestForConfigOnePassword(t *testing.T) {
 		t.Errorf("Resolve =\n%+v\nwant\n%+v (item titles, no ARN prefix)", specs, want)
 	}
 
-	_, err = store.Resolve(testAppConfig(), "witharn", "example-app")
+	_, err = store.Resolve(testAppConfig(), "witharn", defaultSecretPath(t, "example-app"))
 	if err == nil || !strings.Contains(err.Error(), "cannot read") {
 		t.Errorf("error = %v, want one that rejects the ARN reference", err)
 	}
@@ -169,6 +169,64 @@ func TestForConfigRejectsBadProvider(t *testing.T) {
 	} {
 		if _, err := ForConfig(&config.OpsConfig{Secrets: secrets}); err == nil {
 			t.Errorf("ForConfig(%+v) returned no error", secrets)
+		}
+	}
+}
+
+// defaultSecretPath returns the secret path of an app without secrets_path.
+func defaultSecretPath(t *testing.T, service string) pkgapp.SecretPath {
+	t.Helper()
+	path, err := pkgapp.NewSecretPath("", service)
+	if err != nil {
+		t.Fatalf("NewSecretPath returned an error: %v", err)
+	}
+	return path
+}
+
+func TestResolveWithSecretsPath(t *testing.T) {
+	t.Parallel()
+
+	path, err := pkgapp.NewSecretPath("{env}/example", "example-app")
+	if err != nil {
+		t.Fatalf("NewSecretPath returned an error: %v", err)
+	}
+
+	aws, err := ForConfig(&config.OpsConfig{AWS: config.AWSConfig{Region: "us-east-1", AccountId: "111111111111"}})
+	if err != nil {
+		t.Fatalf("ForConfig returned an error: %v", err)
+	}
+	onePassword, err := ForConfig(&config.OpsConfig{
+		Secrets: config.SecretsConfig{
+			Provider:    config.SecretsProviderOnePassword,
+			OnePassword: config.OnePasswordConfig{Vault: "Example Vault"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("ForConfig returned an error: %v", err)
+	}
+
+	cases := []struct {
+		name  string
+		store *Store
+		want  string
+	}{
+		{name: "aws", store: aws, want: "arn:aws:secretsmanager:us-east-1:111111111111:secret:local/example"},
+		{name: "1password", store: onePassword, want: "local/example"},
+	}
+	for _, tc := range cases {
+		specs, err := tc.store.Resolve(testAppConfig(), "local", path)
+		if err != nil {
+			t.Fatalf("%s: Resolve returned an error: %v", tc.name, err)
+		}
+		got := map[string]string{}
+		for _, spec := range specs {
+			got[spec.Name] = spec.SecretID
+		}
+		if got["DATABASE_URL"] != tc.want {
+			t.Errorf("%s: DATABASE_URL secret = %q, want %q", tc.name, got["DATABASE_URL"], tc.want)
+		}
+		if !strings.HasSuffix(got["EXTERNAL"], "other/secret") {
+			t.Errorf("%s: EXTERNAL secret = %q, want the explicit secret other/secret", tc.name, got["EXTERNAL"])
 		}
 	}
 }

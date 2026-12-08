@@ -293,7 +293,7 @@ func (s *session) secretEnv(selected []string) []string {
 
 	ctx := context.Background()
 	for _, unit := range units {
-		specs, err := store.Resolve(unit.AppConfig, s.env, unit.SecretsName)
+		specs, err := store.Resolve(unit.AppConfig, s.env, unit.SecretPath)
 		if err != nil {
 			log.Fatal("Cannot resolve the secrets", "unit", unit.ID, "err", err)
 		}

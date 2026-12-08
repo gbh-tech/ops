@@ -100,6 +100,12 @@ name = "my-app"
 # Defaults to `name`. Useful when multiple apps share one secret.
 # secrets_name = "shared-backend"
 
+# Override the full name of the default secret, as a template. The
+# placeholders are {env} and {service} (`secrets_name`, or `name`). Defaults to
+# "{service}/{env}". [global] secrets read the path with "shared" as {env}.
+# An environment section can set its own path.
+# secrets_path = "{env}/shared-backend"
+
 # Override the ECS task execution role ARN for this app.
 # Supports {service} and {env} template placeholders.
 # Inherits from ecs.execution_role in .ops/config.yaml when omitted.
@@ -129,6 +135,7 @@ name = "my-app"
 # Secrets pulled from AWS Secrets Manager.
 # Global secrets are resolved from: {secret_arn_prefix}:{name}/shared
 # Per-env secrets are resolved from: {secret_arn_prefix}:{name}/{env}
+# `secrets_path` in [global] changes the two names.
 #
 # Use the map form (env var → JSON key in the secret). This is the recommended
 # form because it is header-delimited and immune to the TOML subtable scoping

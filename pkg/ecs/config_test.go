@@ -1,6 +1,7 @@
 package ecs
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -267,7 +268,7 @@ func TestResolveSecrets(t *testing.T) {
 		"global": app.AppSection{Secrets: []any{"DB_URL"}},
 		"stage":  app.AppSection{Secrets: map[string]any{"API_KEY": "api_key"}},
 	}
-	secrets, err := ResolveSecrets(cfg, "stage", "my-app", "arn:aws:secretsmanager:us-east-1:123456789012:secret")
+	secrets, err := ResolveSecrets(cfg, "stage", defaultSecretPath(t, "my-app"), "arn:aws:secretsmanager:us-east-1:123456789012:secret")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -302,7 +303,7 @@ func TestResolveSecretsExternalCombined(t *testing.T) {
 		}},
 	}
 
-	secrets, err := ResolveSecrets(cfg, "stage", "my-app", arnPrefix)
+	secrets, err := ResolveSecrets(cfg, "stage", defaultSecretPath(t, "my-app"), arnPrefix)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -347,7 +348,7 @@ func TestResolveSecretsExternalSubtests(t *testing.T) {
 				"DB_URL": "db_url",
 			}},
 		}
-		secrets, err := ResolveSecrets(cfg, "stage", "my-app", arnPrefix)
+		secrets, err := ResolveSecrets(cfg, "stage", defaultSecretPath(t, "my-app"), arnPrefix)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -377,7 +378,7 @@ func TestResolveSecretsExternalSubtests(t *testing.T) {
 				},
 			}},
 		}
-		secrets, err := ResolveSecrets(cfg, "stage", "my-app", arnPrefix)
+		secrets, err := ResolveSecrets(cfg, "stage", defaultSecretPath(t, "my-app"), arnPrefix)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -431,5 +432,118 @@ func TestComputeNames(t *testing.T) {
 				t.Fatalf("ScheduledFamily = %q, want %q", names.ScheduledFamily, "api-stage-scheduled")
 			}
 		})
+	}
+}
+
+// defaultSecretPath returns the secret path of an app without secrets_path.
+func defaultSecretPath(t *testing.T, service string) app.SecretPath {
+	t.Helper()
+	path, err := app.NewSecretPath("", service)
+	if err != nil {
+		t.Fatalf("NewSecretPath returned an error: %v", err)
+	}
+	return path
+}
+
+func TestResolveConfigSecretPath(t *testing.T) {
+	t.Parallel()
+
+	cases := []struct {
+		name       string
+		global     app.AppSection
+		stage      app.AppSection
+		wantEnv    string
+		wantShared string
+	}{
+		{
+			name:       "default uses the name",
+			global:     app.AppSection{Name: "my-app"},
+			wantEnv:    "my-app/stage",
+			wantShared: "my-app/shared",
+		},
+		{
+			name:       "default uses secrets_name",
+			global:     app.AppSection{Name: "my-app", SecretsName: "backend"},
+			wantEnv:    "backend/stage",
+			wantShared: "backend/shared",
+		},
+		{
+			name:       "secrets_path in global",
+			global:     app.AppSection{Name: "my-app", SecretsPath: "{env}/backend"},
+			wantEnv:    "stage/backend",
+			wantShared: "shared/backend",
+		},
+		{
+			name:       "service is secrets_name",
+			global:     app.AppSection{Name: "my-app", SecretsName: "backend", SecretsPath: "{env}/{service}"},
+			wantEnv:    "stage/backend",
+			wantShared: "shared/backend",
+		},
+		{
+			name:       "the environment section wins",
+			global:     app.AppSection{Name: "my-app", SecretsPath: "{env}/backend"},
+			stage:      app.AppSection{SecretsPath: "{env}/other"},
+			wantEnv:    "stage/other",
+			wantShared: "shared/other",
+		},
+	}
+	for _, tc := range cases {
+		cfg := app.AppConfig{"global": tc.global, "stage": tc.stage}
+		merged, err := ResolveConfig(&BaseConfig{}, cfg, "stage")
+		if err != nil {
+			t.Fatalf("%s: ResolveConfig returned an error: %v", tc.name, err)
+		}
+		if got := merged.SecretPath.Env("stage"); got != tc.wantEnv {
+			t.Errorf("%s: Env = %q, want %q", tc.name, got, tc.wantEnv)
+		}
+		if got := merged.SecretPath.Shared(); got != tc.wantShared {
+			t.Errorf("%s: Shared = %q, want %q", tc.name, got, tc.wantShared)
+		}
+	}
+
+	cfg := app.AppConfig{"global": app.AppSection{Name: "my-app", SecretsPath: "{environment}/backend"}}
+	if _, err := ResolveConfig(&BaseConfig{}, cfg, "stage"); err == nil || !strings.Contains(err.Error(), "unknown placeholder") {
+		t.Errorf("error = %v, want one that rejects the placeholder", err)
+	}
+}
+
+func TestResolveSecretsWithSecretsPath(t *testing.T) {
+	t.Parallel()
+	const arnPrefix = "arn:aws:secretsmanager:us-east-1:123456789012:secret"
+
+	cfg := app.AppConfig{
+		"global": app.AppSection{
+			Name:        "my-app",
+			SecretsPath: "{env}/backend",
+			Secrets:     []any{"DB_URL"},
+		},
+		"stage": app.AppSection{Secrets: map[string]any{
+			"API_KEY":  "api_key",
+			"EXTERNAL": map[string]any{"secret": "stage/other"},
+		}},
+	}
+	merged, err := ResolveConfig(&BaseConfig{}, cfg, "stage")
+	if err != nil {
+		t.Fatalf("ResolveConfig returned an error: %v", err)
+	}
+	secrets, err := ResolveSecrets(cfg, "stage", merged.SecretPath, arnPrefix)
+	if err != nil {
+		t.Fatalf("ResolveSecrets returned an error: %v", err)
+	}
+	got := map[string]string{}
+	for _, s := range secrets {
+		got[s.Name] = s.ValueFrom
+	}
+	want := map[string]string{
+		"DB_URL":   arnPrefix + ":shared/backend:DB_URL::",
+		"API_KEY":  arnPrefix + ":stage/backend:api_key::",
+		"EXTERNAL": arnPrefix + ":stage/other:EXTERNAL::",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("ResolveSecrets =\n%v\nwant\n%v", got, want)
+	}
+
+	if _, err := ResolveSecrets(cfg, "stage", app.SecretPath{}, arnPrefix); err == nil {
+		t.Error("ResolveSecrets accepted an empty secret path")
 	}
 }

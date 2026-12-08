@@ -21,7 +21,7 @@ func TestResolveEnvSecretSpecs(t *testing.T) {
 		}},
 	}
 
-	got, err := ResolveEnvSecretSpecs(appCfg, "local", "example-app", testArnPrefix)
+	got, err := ResolveEnvSecretSpecs(appCfg, "local", defaultSecretPath(t, "example-app"), testArnPrefix)
 	if err != nil {
 		t.Fatalf("ResolveEnvSecretSpecs returned an error: %v", err)
 	}
@@ -46,7 +46,7 @@ func TestResolveEnvSecretSpecsWithoutArnPrefix(t *testing.T) {
 		}},
 	}
 
-	got, err := ResolveEnvSecretSpecs(appCfg, "local", "example-app", "")
+	got, err := ResolveEnvSecretSpecs(appCfg, "local", defaultSecretPath(t, "example-app"), "")
 	if err != nil {
 		t.Fatalf("ResolveEnvSecretSpecs returned an error: %v", err)
 	}
@@ -79,7 +79,7 @@ func TestResolveEnvSecretSpecsErrors(t *testing.T) {
 		{env: "invalid", want: "invalid.secrets"},
 	}
 	for _, tc := range cases {
-		specs, err := ResolveEnvSecretSpecs(appCfg, tc.env, "example-app", testArnPrefix)
+		specs, err := ResolveEnvSecretSpecs(appCfg, tc.env, defaultSecretPath(t, "example-app"), testArnPrefix)
 		if err == nil {
 			t.Errorf("env %q: no error, got %+v", tc.env, specs)
 			continue
@@ -104,7 +104,7 @@ func TestResolveEnvSecretSpecsRandomSuffixName(t *testing.T) {
 	}
 	appCfg := AppConfig{"pre-stable": {Secrets: secrets}, "stage": {Secrets: secrets}}
 
-	got, err := ResolveEnvSecretSpecs(appCfg, "pre-stable", "example-app", testArnPrefix)
+	got, err := ResolveEnvSecretSpecs(appCfg, "pre-stable", defaultSecretPath(t, "example-app"), testArnPrefix)
 	if err != nil {
 		t.Fatalf("ResolveEnvSecretSpecs returned an error: %v", err)
 	}
@@ -122,7 +122,7 @@ func TestResolveEnvSecretSpecsRandomSuffixName(t *testing.T) {
 	}
 
 	// "example-app/stage" has no such ending: the partial ARN.
-	got, err = ResolveEnvSecretSpecs(appCfg, "stage", "example-app", testArnPrefix)
+	got, err = ResolveEnvSecretSpecs(appCfg, "stage", defaultSecretPath(t, "example-app"), testArnPrefix)
 	if err != nil {
 		t.Fatalf("ResolveEnvSecretSpecs returned an error: %v", err)
 	}

@@ -16,9 +16,8 @@ type DiscoveredUnit struct {
 	Unit
 	// AppConfig is the full app config of the unit.
 	AppConfig pkgapp.AppConfig
-	// SecretsName is the name of the secret of the unit, without the
-	// environment.
-	SecretsName string
+	// SecretPath is the name of the default secret of the unit.
+	SecretPath pkgapp.SecretPath
 }
 
 // Discover returns the units of the repository that declare the section env
@@ -86,8 +85,8 @@ func Discover(cfg *config.OpsConfig, env string) ([]DiscoveredUnit, error) {
 				// The same values as "ops build" for this environment.
 				BuildArgs: pkgapp.ResolveBuildArgs(appCfg, env),
 			},
-			AppConfig:   appCfg,
-			SecretsName: merged.SecretsName,
+			AppConfig:  appCfg,
+			SecretPath: merged.SecretPath,
 		})
 	}
 

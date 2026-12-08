@@ -10,7 +10,9 @@ import (
 // MergedConfig is the result of merging base defaults + app global + app env.
 type MergedConfig struct {
 	app.AppSection
-	SecretsName string
+	// SecretPath is the name of the default secret of the app: secrets_path,
+	// or "<secrets_name or name>/{env}" without it.
+	SecretPath app.SecretPath
 }
 
 // Names holds derived ECS resource names.
@@ -76,7 +78,12 @@ func ResolveConfig(base *BaseConfig, appCfg app.AppConfig, env string) (MergedCo
 		secretsName = merged.Name
 	}
 
-	return MergedConfig{AppSection: merged, SecretsName: secretsName}, nil
+	secretPath, err := app.NewSecretPath(merged.SecretsPath, secretsName)
+	if err != nil {
+		return MergedConfig{}, err
+	}
+
+	return MergedConfig{AppSection: merged, SecretPath: secretPath}, nil
 }
 
 // AppendsEnvironment reports whether ECS service operations target the legacy
@@ -122,12 +129,17 @@ func secretValueFrom(arnPrefix, implicitBase string, ref app.SecretRef) string {
 // ResolveSecrets builds the ECS secrets list from the consolidated Secrets
 // Manager convention:
 //
-//   - {serviceName}/shared  → keys from app [global].secrets
-//   - {serviceName}/{env}   → keys from app [env].secrets (env-specific wins)
+//   - path.Shared()  → keys from app [global].secrets
+//   - path.Env(env)  → keys from app [env].secrets (env-specific wins)
+//
+// Without secrets_path these are {serviceName}/shared and {serviceName}/{env}.
 //
 // Both global and env secrets support external Secrets Manager references via
 // inline-table entries: { secret = "other/secret", key = "JSON_KEY" }.
-func ResolveSecrets(appCfg app.AppConfig, env, serviceName, arnPrefix string) ([]ECSSecret, error) {
+func ResolveSecrets(appCfg app.AppConfig, env string, path app.SecretPath, arnPrefix string) ([]ECSSecret, error) {
+	if path.IsZero() {
+		return nil, fmt.Errorf("secrets: the secret path is empty")
+	}
 	globalMap, err := app.NormalizeSecretRefs(appCfg["global"].Secrets)
 	if err != nil {
 		return nil, fmt.Errorf("global.secrets: %w", err)
@@ -137,8 +149,8 @@ func ResolveSecrets(appCfg app.AppConfig, env, serviceName, arnPrefix string) ([
 		return nil, fmt.Errorf("%s.secrets: %w", env, err)
 	}
 
-	sharedARN := arnPrefix + ":" + serviceName + "/shared"
-	envARN := arnPrefix + ":" + serviceName + "/" + env
+	sharedARN := arnPrefix + ":" + path.Shared()
+	envARN := arnPrefix + ":" + path.Env(env)
 
 	secrets := []ECSSecret{}
 

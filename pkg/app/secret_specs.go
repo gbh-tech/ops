@@ -29,16 +29,19 @@ type EnvSecretSpec struct {
 // ResolveEnvSecretSpecs resolves the secrets that the [env] section of the app
 // config declares. It reads that section only: the [global] secrets, which
 // deployed environments share, are not part of the result. An entry without an
-// explicit secret resolves to {serviceName}/{env}.
+// explicit secret resolves to path.Env(env).
 //
 // It returns an error when the app config has no [env] section, or when the
 // section declares no secrets, so that a mistyped environment name never
 // resolves to an empty result.
 //
 // The returned slice is sorted by Name.
-func ResolveEnvSecretSpecs(appCfg AppConfig, env, serviceName, arnPrefix string) ([]EnvSecretSpec, error) {
+func ResolveEnvSecretSpecs(appCfg AppConfig, env string, path SecretPath, arnPrefix string) ([]EnvSecretSpec, error) {
 	if env == "" || env == "global" {
 		return nil, fmt.Errorf("an environment name is required (got %q)", env)
+	}
+	if path.IsZero() {
+		return nil, fmt.Errorf("%s.secrets: the secret path is empty", env)
 	}
 	section, ok := appCfg[env]
 	if !ok {
@@ -56,7 +59,7 @@ func ResolveEnvSecretSpecs(appCfg AppConfig, env, serviceName, arnPrefix string)
 	for name, ref := range refs {
 		specs = append(specs, EnvSecretSpec{
 			Name:     name,
-			SecretID: secretID(arnPrefix, serviceName+"/"+env, ref.Secret),
+			SecretID: secretID(arnPrefix, path.Env(env), ref.Secret),
 			JSONKey:  ref.Key,
 		})
 	}

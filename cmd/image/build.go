@@ -150,9 +150,13 @@ func resolveBuildConfig(opts resolveBuildConfigOptions) (secretArgs, buildArgArg
 	cleanup = func() {} // no-op default
 
 	serviceName := resolveServiceName(opts.AppCfg, opts.App, opts.Cfg)
+	secretPath, err := pkgapp.AppSecretPath(opts.AppCfg, opts.Env, serviceName)
+	if err != nil {
+		log.Fatal("Invalid secrets_path config", "err", err)
+	}
 
 	// --- build_secrets ---
-	specs, err := pkgapp.ResolveBuildSecretSpecs(opts.AppCfg, opts.Env, serviceName, opts.Cfg.ECS.ResolvedSecretArnPrefix(opts.Cfg.AWS))
+	specs, err := pkgapp.ResolveBuildSecretSpecs(opts.AppCfg, opts.Env, secretPath, opts.Cfg.ECS.ResolvedSecretArnPrefix(opts.Cfg.AWS))
 	if err != nil {
 		log.Fatal("Invalid build_secrets config", "err", err)
 	}

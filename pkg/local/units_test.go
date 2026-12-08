@@ -65,8 +65,8 @@ replicas = 1
 	}
 
 	u := units[0]
-	if u.ID != "public-api" || u.Root != filepath.Join(apps, "api") || u.SecretsName != "public-api" {
-		t.Errorf("unit = ID %q, Root %q, SecretsName %q", u.ID, u.Root, u.SecretsName)
+	if u.ID != "public-api" || u.Root != filepath.Join(apps, "api") || u.SecretPath.Env("local") != "public-api/local" {
+		t.Errorf("unit = ID %q, Root %q, secret %q", u.ID, u.Root, u.SecretPath.Env("local"))
 	}
 	if u.Section.Port != 8080 || u.Section.Environment["LOG_LEVEL"] != "debug" {
 		t.Errorf("merged section = port %d, environment %v", u.Section.Port, u.Section.Environment)

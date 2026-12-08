@@ -151,10 +151,13 @@ type AppSection struct {
 	DatabaseMigrations bool              `toml:"database_migrations" yaml:"database_migrations"`
 	MigrationCommand   []string          `toml:"migration_command"   yaml:"migration_command"`
 	SecretsName        string            `toml:"secrets_name"        yaml:"secrets_name"`
-	ExecutionRole      string            `toml:"execution_role"      yaml:"execution_role"`
-	TaskRole           string            `toml:"task_role"           yaml:"task_role"`
-	EntryPoint         []string          `toml:"entrypoint"          yaml:"entrypoint"`
-	Command            []string          `toml:"command"             yaml:"command"`
+	// SecretsPath is the name of the default secret, as a template with the
+	// placeholders {env} and {service}. It defaults to "{service}/{env}".
+	SecretsPath   string   `toml:"secrets_path"        yaml:"secrets_path"`
+	ExecutionRole string   `toml:"execution_role"      yaml:"execution_role"`
+	TaskRole      string   `toml:"task_role"           yaml:"task_role"`
+	EntryPoint    []string `toml:"entrypoint"          yaml:"entrypoint"`
+	Command       []string `toml:"command"             yaml:"command"`
 	// GPU reserves GPUs via ECS resourceRequirements (EC2 GPU only).
 	// Pointer so gpu = 0 can override a non-zero global value.
 	GPU         *int              `toml:"gpu"         yaml:"gpu"`
@@ -400,13 +403,16 @@ type BuildSecretSpec struct {
 // into BuildSecretSpec triples using the same merge-with-override semantics as
 // ResolveSecrets:
 //
-//   - Global keys NOT present in the env section → fetched from {arnPrefix}:{serviceName}/shared
-//   - Env-specific keys → fetched from {arnPrefix}:{serviceName}/{env}
+//   - Global keys NOT present in the env section → fetched from {arnPrefix}:{path.Shared()}
+//   - Env-specific keys → fetched from {arnPrefix}:{path.Env(env)}
 //   - If a key appears in both, the env version wins and the global entry is dropped
 //   - Keys only in global are still included
 //
 // The returned slice is sorted by ID for deterministic --secret flag ordering.
-func ResolveBuildSecretSpecs(appCfg AppConfig, env, serviceName, arnPrefix string) ([]BuildSecretSpec, error) {
+func ResolveBuildSecretSpecs(appCfg AppConfig, env string, path SecretPath, arnPrefix string) ([]BuildSecretSpec, error) {
+	if path.IsZero() {
+		return nil, fmt.Errorf("build_secrets: the secret path is empty")
+	}
 	globalMap, err := NormalizeSecrets(appCfg["global"].BuildSecrets)
 	if err != nil {
 		return nil, fmt.Errorf("global.build_secrets: %w", err)
@@ -416,8 +422,8 @@ func ResolveBuildSecretSpecs(appCfg AppConfig, env, serviceName, arnPrefix strin
 		return nil, fmt.Errorf("%s.build_secrets: %w", env, err)
 	}
 
-	sharedARN := arnPrefix + ":" + serviceName + "/shared"
-	envARN := arnPrefix + ":" + serviceName + "/" + env
+	sharedARN := arnPrefix + ":" + path.Shared()
+	envARN := arnPrefix + ":" + path.Env(env)
 
 	specs := []BuildSecretSpec{}
 

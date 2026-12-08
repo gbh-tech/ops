@@ -79,6 +79,9 @@ func applySection(dst *app.AppSection, src app.AppSection) {
 	if src.SecretsName != "" {
 		dst.SecretsName = src.SecretsName
 	}
+	if src.SecretsPath != "" {
+		dst.SecretsPath = src.SecretsPath
+	}
 	if src.ExecutionRole != "" {
 		dst.ExecutionRole = src.ExecutionRole
 	}

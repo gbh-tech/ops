@@ -44,7 +44,7 @@ terminal the command prints the variable names only, never the values.`,
 		if err != nil {
 			log.Fatal("Invalid secrets config", "err", err)
 		}
-		specs, err := store.Resolve(appCfg, env, merged.SecretsName)
+		specs, err := store.Resolve(appCfg, env, merged.SecretPath)
 		if err != nil {
 			log.Fatal("Cannot resolve the secrets to export", "env", env, "err", err)
 		}

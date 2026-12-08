@@ -542,6 +542,28 @@ With `1password`, `secret` is the title of an item in the same vault, and
 `key` is the label of a field. A `secret` with a full `arn:` value stops the
 command, because only AWS Secrets Manager can read it.
 
+`secrets_path` in `deploy/config.toml` changes the name of the default secret
+or item. It is a template with the placeholders `{env}` and `{service}`
+(`secrets_name`, or `name`), and it defaults to `{service}/{env}`. Use it when
+the secrets of a repository have another name pattern:
+
+```toml
+[global]
+name = "example-api"
+secrets_path = "{env}/example"   # stage/example, production/example
+
+[stage]
+secrets = ["DATABASE_URL", "API_TOKEN"]
+```
+
+- `[global]` secrets read the path with `shared` as `{env}`: `shared/example`
+  in the example.
+- An environment section can set its own `secrets_path`. It wins over the one
+  of `[global]` for that environment.
+- A path without `{env}` names one secret for every section that uses it.
+- A deploy, `ops secrets list`, `ops secrets export`, `ops local` and the
+  `build_secrets` of `ops build` use the same path.
+
 The two commands need the `ecs` deployment backend on AWS in the ops config,
 because they read `deploy/config.toml`.
 

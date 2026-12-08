@@ -132,6 +132,9 @@ exports="$(ops secrets export --app <app> --env <env>)" && eval "$exports"
 
 - `ops local deploy` and `ops local run` read the same secrets and give them to
   Docker Compose in memory.
+- The default secret of an app is `<name>/<env>`. `secrets_path` in
+  `deploy/config.toml` changes it, for example `secrets_path = "{env}/<name>"`.
+  Do not repeat `{ secret = "..." }` on each entry to get another name pattern.
 
 ## Rules
 
