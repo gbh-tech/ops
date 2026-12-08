@@ -21,21 +21,27 @@ func TestSecretsGroupLayout(t *testing.T) {
 		}
 	}
 
-	// Existing calls put --root before the subcommand, so the flag stays a
-	// persistent flag of the group until a major release.
-	for _, argv := range [][]string{
-		{"--root", "encrypt"},
-		{"-r", "decrypt"},
-		{"-e", "stage", "--root", "encrypt"},
-		{"encrypt", "--root"},
-	} {
-		c, rest, err := Command.Find(argv)
-		if err != nil {
-			t.Errorf("ops secrets %v: %v", argv, err)
-			continue
+	// --root is a flag of "encrypt" and "decrypt". Version 2.0 removed it from
+	// the group, so the form with the flag before the subcommand fails.
+	tests := []struct {
+		argv    []string
+		wantErr bool
+	}{
+		{argv: []string{"encrypt", "--root"}},
+		{argv: []string{"decrypt", "-r"}},
+		{argv: []string{"-e", "stage", "encrypt"}},
+		{argv: []string{"encrypt", "-e", "stage"}},
+		{argv: []string{"--root", "encrypt"}, wantErr: true},
+		{argv: []string{"list", "--root"}, wantErr: true},
+		{argv: []string{"encrypt", "--custom"}, wantErr: true},
+	}
+	for _, tt := range tests {
+		c, rest, err := Command.Find(tt.argv)
+		if err == nil {
+			err = c.ParseFlags(rest)
 		}
-		if err := c.ParseFlags(rest); err != nil {
-			t.Errorf("ops secrets %v: %v", argv, err)
+		if (err != nil) != tt.wantErr {
+			t.Errorf("ops secrets %v: error = %v, want an error: %v", tt.argv, err, tt.wantErr)
 		}
 	}
 }

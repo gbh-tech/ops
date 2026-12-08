@@ -110,8 +110,8 @@ exports="$(ops secrets export --app <app> --env <env>)" && eval "$exports"
 
 1. Check a command with `--help` before you write it in a workflow, a Taskfile,
    or a document.
-2. Use the top-level form of a command, for example `ops status`. The
-   `ops ecs <command>` form is deprecated.
+2. Use the top-level form of a command, for example `ops status`. Version 2.0
+   removed the `ops ecs <command>` form.
 3. An ops command that prints a deprecation notice still operates. Replace it
    with the command that the notice names.
 4. Do not change the ops version of a repository as a side effect of another

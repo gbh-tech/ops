@@ -4,7 +4,6 @@ import (
 	pkgapp "ops/pkg/app"
 	"ops/pkg/config"
 	pkgecs "ops/pkg/ecs"
-	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -15,11 +14,11 @@ const (
 	envUsage = "Target environment"
 )
 
-// movedCommands lists the "ops ecs" subcommands that also exist at the top
-// level ("ops render", "ops status", ...). "deploy" is not in the list:
-// cmd/deploy owns "ops deploy", which selects the backend. "secrets" is not
-// in the list: its new name is "ops secrets list", which cmd/secrets owns.
-func movedCommands() []*cobra.Command {
+// TopLevelCommands returns the ECS commands that the root command registers
+// ("ops render", "ops status", ...). "deploy" is not in the list: cmd/deploy
+// owns "ops deploy", which selects the backend. The secrets list is not in
+// the list: cmd/secrets owns "ops secrets list".
+func TopLevelCommands() []*cobra.Command {
 	return []*cobra.Command{
 		ecsRenderCmd,
 		ecsStatusCmd,
@@ -36,45 +35,9 @@ func movedCommands() []*cobra.Command {
 	}
 }
 
-// TopLevelCommands returns a second instance of each moved subcommand, for
-// registration on the root command. A Cobra command has one parent, so the
-// root command cannot reuse the instances that "ops ecs" owns. Each instance
-// has the same handler and the same flags as its "ops ecs" twin.
-func TopLevelCommands() []*cobra.Command {
-	moved := movedCommands()
-	out := make([]*cobra.Command, 0, len(moved))
-	for _, src := range moved {
-		c := &cobra.Command{
-			Use:     src.Use,
-			Aliases: src.Aliases,
-			Short:   src.Short,
-			Long:    topLevelText(src.Long),
-			Example: topLevelText(src.Example),
-			Args:    src.Args,
-			Run:     src.Run,
-		}
-		c.Flags().StringP("app", "a", "", appUsage)
-		c.Flags().StringP("env", "e", "", envUsage)
-		_ = c.MarkFlagRequired("env")
-		addCommandFlags(c)
-		out = append(out, c)
-	}
-	return out
-}
-
-// topLevelText rewrites the examples in a help text to the top-level form.
-func topLevelText(s string) string {
-	return strings.ReplaceAll(s, "ops ecs ", "ops ")
-}
-
-// addCommandFlags registers the flags that are specific to one subcommand.
-// Both the "ops ecs" instance and the top-level instance go through it, so
-// the two cannot drift apart.
+// addCommandFlags registers the flags that are specific to one command.
 func addCommandFlags(c *cobra.Command) {
 	switch c.Name() {
-	case "deploy":
-		c.Flags().StringP("tag", "t", "", "Container image tag (defaults to the env name, e.g. \"stage\")")
-		c.Flags().Bool("skip-migrations", false, "Skip configured database migrations before updating the ECS service")
 	case "render":
 		c.Flags().StringP("tag", "t", "", "Container image tag (defaults to the env name, e.g. \"stage\")")
 	case "cleanup":
@@ -102,21 +65,14 @@ func AddDeployFlags(c *cobra.Command) {
 	c.Flags().Bool("skip-migrations", false, "Skip configured database migrations before updating the ECS service")
 }
 
-// RunDeploy runs the ECS deploy with the flags of cmd, which must have the
-// flags that AddDeployFlags registers.
-func RunDeploy(cmd *cobra.Command, args []string) {
-	ecsDeployCmd.Run(cmd, args)
-}
-
-// SecretsListCommand returns the "list" subcommand of "ops secrets". It has
-// the handler and the output of "ops ecs secrets". The --env flag comes from
-// the persistent flag of the "ops secrets" group.
+// SecretsListCommand returns the "list" subcommand of "ops secrets". The
+// --env flag comes from the persistent flag of the "ops secrets" group.
 func SecretsListCommand() *cobra.Command {
 	c := &cobra.Command{
 		Use:   "list",
-		Short: ecsSecretsCmd.Short,
+		Short: secretsListShort,
 		Args:  cobra.NoArgs,
-		Run:   ecsSecretsCmd.Run,
+		Run:   runSecretsList,
 	}
 	c.Flags().StringP("app", "a", "", appUsage)
 	return c

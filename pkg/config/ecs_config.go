@@ -35,10 +35,10 @@ type ECSConfig struct {
 	Defaults ECSDefaults `mapstructure:"defaults"`
 
 	// CleanupKeep is the number of task definition revisions to retain per
-	// family during automatic cleanup after `ops ecs deploy` and as the
-	// default for `ops ecs cleanup`. Applies to both the service family and
+	// family during automatic cleanup after `ops deploy` and as the
+	// default for `ops cleanup`. Applies to both the service family and
 	// the dedicated "{app}-{env}-scheduled" family. Defaults to 5 when zero
-	// or unset; the `--keep` flag on `ops ecs cleanup` overrides this.
+	// or unset; the `--keep` flag on `ops cleanup` overrides this.
 	CleanupKeep int `mapstructure:"cleanup_keep"`
 
 	// Scheduler holds EventBridge Scheduler settings. Required when any app
