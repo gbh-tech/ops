@@ -89,6 +89,31 @@ this table does not list it.
 it after `ops deploy` on the ecs backend. For an app with `replicas = 0` it
 examines nothing and its exit status is 0.
 
+## One AWS account per environment
+
+A repository whose environments live in different AWS accounts sets
+`aws.accounts` in `.ops/config.yaml` instead of `aws.account_id`:
+
+```yaml
+aws:
+  region: us-east-1
+  accounts:
+    stage: "222222222222"
+    production: "444444444444"
+registry:
+  account_id: "111111111111"   # optional: the account that holds the images
+```
+
+- Every environment that a command takes with `--env` needs an entry. A missing
+  one stops the command; ops never falls back to another account.
+- The role and secret ARNs use the account of the environment. The registry
+  URL uses `registry.account_id`, or `registry.url`, when one is set, and the
+  account of the environment otherwise.
+- The ECS commands that call AWS stop when the AWS credentials belong to
+  another account than the environment's.
+- `ops config --env <env>` prints the account, the ARNs and the registry URL of
+  an environment.
+
 ## Secrets
 
 - `ops secrets export --app <app> --env <env>` prints the secret values of the

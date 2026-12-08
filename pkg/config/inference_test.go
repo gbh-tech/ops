@@ -19,6 +19,11 @@ func TestDefinedCloudBlocks(t *testing.T) {
 			want: []string{"aws"},
 		},
 		{
+			name: "aws with one account per environment",
+			cfg:  OpsConfig{AWS: AWSConfig{Accounts: map[string]string{"stage": "222222222222"}}},
+			want: []string{"aws"},
+		},
+		{
 			name: "azure only",
 			cfg:  OpsConfig{Azure: AzureConfig{Location: "eastus"}},
 			want: []string{"azure"},

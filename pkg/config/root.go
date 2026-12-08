@@ -144,11 +144,42 @@ func LoadConfig() *OpsConfig {
 			}
 		}
 		CheckAWSConfig(config.AWS)
+		if err := config.Registry.Validate(); err != nil {
+			log.Fatal("Invalid registry config.", "err", err)
+		}
 	case "azure":
 		CheckAzureConfig(config.Azure)
 	}
 
 	return &config
+}
+
+// ForEnv returns the config as the environment env sees it. With aws.accounts,
+// it returns a copy whose aws.account_id is the account of env, so every ARN
+// and the default registry URL that ops derives point at that account. With
+// aws.account_id it returns c unchanged. It returns an error when aws.accounts
+// has no entry for env.
+func (c *OpsConfig) ForEnv(env string) (*OpsConfig, error) {
+	if !c.AWS.HasAccounts() {
+		return c, nil
+	}
+	account, err := c.AWS.AccountFor(env)
+	if err != nil {
+		return nil, err
+	}
+	scoped := *c
+	scoped.AWS.AccountId = account
+	return &scoped, nil
+}
+
+// LoadConfigFor loads the config and returns it as the environment env sees it
+// (see ForEnv). It stops ops when aws.accounts has no entry for env.
+func LoadConfigFor(env string) *OpsConfig {
+	cfg, err := LoadConfig().ForEnv(env)
+	if err != nil {
+		log.Fatal("No AWS account for this environment. Add it to aws.accounts in the ops config.", "env", env, "err", err)
+	}
+	return cfg
 }
 
 // IsMonoRepo returns true when repo_mode is "mono" or unset (default).

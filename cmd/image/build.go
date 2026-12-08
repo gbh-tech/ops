@@ -41,7 +41,7 @@ applied. Use --secret and --build-arg for additional values (e.g. local dev).`,
 		extraSecrets, _ := cmd.Flags().GetStringArray("secret")
 		extraBuildArgs, _ := cmd.Flags().GetStringArray("build-arg")
 
-		cfg := config.LoadConfig()
+		cfg := config.LoadConfigFor(env)
 
 		if cfg.IsMonoRepo() && app == "" {
 			log.Fatal("--app is required in mono-repo mode (repo_mode: mono)")

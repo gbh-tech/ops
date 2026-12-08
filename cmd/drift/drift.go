@@ -109,7 +109,10 @@ func run(cmd *cobra.Command, _ []string) error {
 		return fmt.Errorf("manifest %s is for environment %q, not %q", manifestPath, desired.Environment, env)
 	}
 
-	cfg := config.LoadConfig()
+	cfg, err := config.LoadConfig().ForEnv(env)
+	if err != nil {
+		return err
+	}
 	if cfg.CloudProvider() != "aws" {
 		return fmt.Errorf("ops drift requires provider aws, the active provider is %q", cfg.CloudProvider())
 	}

@@ -88,7 +88,7 @@ func resolveDeployment(c *OpsConfig) string {
 
 func definedCloudBlocks(c *OpsConfig) []string {
 	out := []string{}
-	if c.AWS.Region != "" || c.AWS.AccountId != "" {
+	if c.AWS.Region != "" || c.AWS.AccountId != "" || c.AWS.HasAccounts() {
 		out = append(out, "aws")
 	}
 	if c.Azure.Location != "" || c.Azure.ResourceGroup != "" {

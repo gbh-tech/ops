@@ -127,5 +127,5 @@ func SecretsListCommand() *cobra.Command {
 // ECS config on AWS, or when the app config is not valid.
 func LoadAppForSecrets(app, env, appConfigOverride string) (*config.OpsConfig, pkgapp.AppConfig, pkgecs.MergedConfig) {
 	appCfg, merged := loadAppForInspect(app, env, appConfigOverride)
-	return config.LoadConfig(), appCfg, merged
+	return config.LoadConfigFor(env), appCfg, merged
 }

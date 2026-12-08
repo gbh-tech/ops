@@ -24,6 +24,7 @@ import (
 	awsecs "github.com/aws/aws-sdk-go-v2/service/ecs"
 	ecstypes "github.com/aws/aws-sdk-go-v2/service/ecs/types"
 	"github.com/aws/aws-sdk-go-v2/service/scheduler"
+	"github.com/aws/aws-sdk-go-v2/service/sts"
 	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
 )
@@ -99,11 +100,19 @@ func ensureEcsOnAws(cfg *config.OpsConfig) {
 }
 
 func loadECSCtx(env string) *ecsCtx {
-	cfg := config.LoadConfig()
+	cfg := config.LoadConfigFor(env)
 	ensureEcsOnAws(cfg)
 
 	ctx := context.Background()
 	awsCfg := aws.NewAWSConfig(ctx, cfg.AWS.Region, cfg.AWS.Profile)
+
+	// With one account per environment, the credentials must be those of the
+	// environment's account, so a command never changes another environment.
+	if cfg.AWS.HasAccounts() {
+		if err := aws.CheckAccount(ctx, sts.NewFromConfig(awsCfg), cfg.AWS.AccountId, env); err != nil {
+			log.Fatal("Wrong AWS account for this environment", "env", env, "err", err)
+		}
+	}
 
 	return &ecsCtx{
 		cfg:         cfg,
@@ -153,7 +162,7 @@ func loadApp(ec *ecsCtx, app, env, appConfigOverride string) (pkgapp.AppConfig, 
 // clients or a running cluster. Used by read-only inspection commands
 // (vars, secrets, render) that work purely from local config files.
 func loadAppForInspect(app, env, appConfigOverride string) (pkgapp.AppConfig, pkgecs.MergedConfig) {
-	cfg := config.LoadConfig()
+	cfg := config.LoadConfigFor(env)
 	ensureEcsOnAws(cfg)
 	requireAppInMonoRepo(cfg, app)
 
@@ -540,7 +549,7 @@ var ecsRenderCmd = &cobra.Command{
 		appConfigOverride, _ := cmd.Flags().GetString("app-config")
 
 		// render is a local-only dry-run: no AWS SDK clients are needed.
-		cfg := config.LoadConfig()
+		cfg := config.LoadConfigFor(env)
 		ensureEcsOnAws(cfg)
 		requireAppInMonoRepo(cfg, app)
 		base := pkgecs.BaseConfigFor(cfg, env)
@@ -851,7 +860,7 @@ With --format dotenv, use --output/-o to control the destination:
 		format, _ := cmd.Flags().GetString("format")
 		outputPath, _ := cmd.Flags().GetString("output")
 
-		cfg := config.LoadConfig()
+		cfg := config.LoadConfigFor(env)
 		ensureEcsOnAws(cfg)
 		requireAppInMonoRepo(cfg, app)
 
@@ -925,7 +934,7 @@ var ecsSecretsCmd = &cobra.Command{
 		env, _ := cmd.Flags().GetString("env")
 		appConfigOverride, _ := cmd.Flags().GetString("app-config")
 
-		cfg := config.LoadConfig()
+		cfg := config.LoadConfigFor(env)
 		ensureEcsOnAws(cfg)
 		appCfg, merged := loadAppForInspect(app, env, appConfigOverride)
 		secrets, err := pkgecs.ResolveSecrets(appCfg, env, merged.SecretsName, cfg.ECS.ResolvedSecretArnPrefix(cfg.AWS))
