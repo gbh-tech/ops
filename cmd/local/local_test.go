@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"ops/pkg/config"
 	pkglocal "ops/pkg/local"
 )
 
@@ -129,5 +130,91 @@ func TestLocalVerbs(t *testing.T) {
 		if !reflect.DeepEqual(c.Aliases, aliases) {
 			t.Errorf("ops local %s aliases = %v, want %v", name, c.Aliases, aliases)
 		}
+	}
+}
+
+func TestUnitsWithSecrets(t *testing.T) {
+	t.Parallel()
+
+	api := pkglocal.DiscoveredUnit{Unit: pkglocal.Unit{ID: "api"}}
+	worker := pkglocal.DiscoveredUnit{Unit: pkglocal.Unit{ID: "worker", Secrets: []string{"DATABASE_URL"}}}
+	units := []pkglocal.DiscoveredUnit{api, worker}
+
+	tests := []struct {
+		name     string
+		selected []string
+		want     []string
+	}{
+		{name: "selected unit without secrets", selected: []string{"api"}, want: []string{}},
+		{name: "selected unit with secrets", selected: []string{"worker"}, want: []string{"worker"}},
+		{name: "no selection means every unit", selected: nil, want: []string{"worker"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got := []string{}
+			for _, unit := range unitsWithSecrets(units, tt.selected) {
+				got = append(got, unit.ID)
+			}
+			if !reflect.DeepEqual(got, tt.want) {
+				t.Errorf("unitsWithSecrets(%v) = %v, want %v", tt.selected, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestSecretConfig(t *testing.T) {
+	t.Parallel()
+
+	accounts := config.AWSConfig{Region: "us-east-1", Accounts: map[string]string{"stage": "222222222222"}}
+	tests := []struct {
+		name        string
+		cfg         config.OpsConfig
+		env         string
+		wantAccount string
+		wantErr     bool
+	}{
+		{
+			name: "1password needs no AWS account",
+			cfg: config.OpsConfig{
+				Provider: "aws",
+				AWS:      accounts,
+				Secrets: config.SecretsConfig{
+					Provider:    config.SecretsProviderOnePassword,
+					OnePassword: config.OnePasswordConfig{Vault: "dev"},
+				},
+			},
+			env: "local",
+		},
+		{
+			name:    "aws without an account for the environment",
+			cfg:     config.OpsConfig{Provider: "aws", AWS: accounts},
+			env:     "local",
+			wantErr: true,
+		},
+		{
+			name:        "aws with an account for the environment",
+			cfg:         config.OpsConfig{Provider: "aws", AWS: accounts},
+			env:         "stage",
+			wantAccount: "222222222222",
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := secretConfig(&tt.cfg, tt.env)
+			if tt.wantErr {
+				if err == nil {
+					t.Fatal("secretConfig() error = nil, want an error")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("secretConfig() error = %v", err)
+			}
+			if got.AWS.AccountId != tt.wantAccount {
+				t.Errorf("AWS.AccountId = %q, want %q", got.AWS.AccountId, tt.wantAccount)
+			}
+		})
 	}
 }
