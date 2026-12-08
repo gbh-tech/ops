@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.24.0
+
+### Minor Changes
+
+- 4e54d97: ops supports one AWS account per environment. `aws.accounts` in `.ops/config.yaml` maps each environment to its account and replaces `aws.account_id`; a config sets one or the other, and an environment missing from the map stops the command instead of falling back to another account. The role and secret ARNs and the default registry URL use the account of the environment. The new `registry.account_id` names the account of a registry that every environment shares, as an alternative to `registry.url`. With `aws.accounts`, the ECS commands that call AWS stop when the AWS credentials belong to another account than the environment's; a config with `aws.account_id` gets no such check. `ops config --env <env>` prints the settings of an environment, and `ops registry-login --env <env>` logs in to the registry of an environment that has its own. `aws.accounts` applies only when AWS is the active cloud provider. A repository that moves to `aws.accounts` must install this version first: an older version stops on a config without `aws.account_id`.
+
 ## 1.23.0
 
 ### Minor Changes
