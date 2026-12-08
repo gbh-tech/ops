@@ -150,14 +150,16 @@ func resolveBuildConfig(opts resolveBuildConfigOptions) (secretArgs, buildArgArg
 	cleanup = func() {} // no-op default
 
 	serviceName := resolveServiceName(opts.AppCfg, opts.App, opts.Cfg)
-	secretPath, err := pkgapp.AppSecretPath(opts.AppCfg, opts.Env, serviceName)
-	if err != nil {
-		log.Fatal("Invalid secrets_path config", "err", err)
-	}
+	// An app without build secrets needs no secret path, so an error here
+	// stops the build only when the app has build secrets.
+	secretPath, pathErr := pkgapp.AppSecretPath(opts.AppCfg, opts.Env, serviceName)
 
 	// --- build_secrets ---
 	specs, err := pkgapp.ResolveBuildSecretSpecs(opts.AppCfg, opts.Env, secretPath, opts.Cfg.ECS.ResolvedSecretArnPrefix(opts.Cfg.AWS))
 	if err != nil {
+		if pathErr != nil {
+			log.Fatal("Invalid secrets_path config", "err", pathErr)
+		}
 		log.Fatal("Invalid build_secrets config", "err", err)
 	}
 	if len(specs) > 0 {

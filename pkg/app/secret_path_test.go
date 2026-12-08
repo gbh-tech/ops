@@ -162,4 +162,10 @@ func TestResolversRejectAnEmptySecretPath(t *testing.T) {
 	if _, err := ResolveBuildSecretSpecs(appCfg, "stage", SecretPath{}, testArnPrefix); err == nil {
 		t.Error("ResolveBuildSecretSpecs accepted an empty secret path")
 	}
+
+	noBuildSecrets := AppConfig{"stage": {Secrets: []interface{}{"A"}}}
+	specs, err := ResolveBuildSecretSpecs(noBuildSecrets, "stage", SecretPath{}, testArnPrefix)
+	if err != nil || len(specs) != 0 {
+		t.Errorf("ResolveBuildSecretSpecs without build secrets = %v, %v; want no specs and no error", specs, err)
+	}
 }

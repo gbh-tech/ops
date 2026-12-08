@@ -408,11 +408,10 @@ type BuildSecretSpec struct {
 //   - If a key appears in both, the env version wins and the global entry is dropped
 //   - Keys only in global are still included
 //
+// An app without build secrets needs no path: the result is empty.
+//
 // The returned slice is sorted by ID for deterministic --secret flag ordering.
 func ResolveBuildSecretSpecs(appCfg AppConfig, env string, path SecretPath, arnPrefix string) ([]BuildSecretSpec, error) {
-	if path.IsZero() {
-		return nil, fmt.Errorf("build_secrets: the secret path is empty")
-	}
 	globalMap, err := NormalizeSecrets(appCfg["global"].BuildSecrets)
 	if err != nil {
 		return nil, fmt.Errorf("global.build_secrets: %w", err)
@@ -420,6 +419,12 @@ func ResolveBuildSecretSpecs(appCfg AppConfig, env string, path SecretPath, arnP
 	envMap, err := NormalizeSecrets(appCfg[env].BuildSecrets)
 	if err != nil {
 		return nil, fmt.Errorf("%s.build_secrets: %w", env, err)
+	}
+	if len(globalMap) == 0 && len(envMap) == 0 {
+		return []BuildSecretSpec{}, nil
+	}
+	if path.IsZero() {
+		return nil, fmt.Errorf("build_secrets: the secret path is empty")
 	}
 
 	sharedARN := arnPrefix + ":" + path.Shared()
