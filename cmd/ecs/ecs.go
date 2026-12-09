@@ -1048,7 +1048,7 @@ Example:
 }
 
 var ecsRunCmd = &cobra.Command{
-	Use:     "run",
+	Use:     "run [flags] [-- command...]",
 	Aliases: []string{"shell"},
 	Short:   "Run a one-off command inside a running ECS container via ECS Exec",
 	Long: `Run a command inside a running ECS task container using ECS Exec.
@@ -1057,9 +1057,15 @@ Requires both the AWS CLI and the session-manager-plugin to be installed and on 
 The command connects to the first running task of the service and executes the given command.
 Invoke this command as 'ops ecs shell' to open an interactive shell session instead.
 
+Give the command after "--", or as one string with --command. ops joins the
+arguments after "--" into one string. An argument that has white space or a
+character with a meaning for a shell goes in single quotes, so it arrives
+literal.
+
 Example:
+  ops ecs run --app my-app --env stage -- ls -la /app
+  ops ecs run --app my-app --env stage -- /bin/bash -c 'echo hello'
   ops ecs run --app my-app --env stage --command "ls /app"
-  ops ecs run --app my-app --env stage --command "/bin/bash -c 'echo hello'"
   ops ecs shell --app my-app --env stage
   ops ecs shell --app my-app --env stage --shell /bin/bash`,
 	Run: func(cmd *cobra.Command, args []string) {
@@ -1070,10 +1076,12 @@ Example:
 		shell, _ := cmd.Flags().GetString("shell")
 
 		interactive := cmd.CalledAs() == "shell"
+		command, err := runCommand(command, args, cmd.ArgsLenAtDash(), interactive)
+		if err != nil {
+			log.Fatal(err.Error())
+		}
 		if interactive {
 			command = shell
-		} else if command == "" {
-			log.Fatal("--command is required unless the command is invoked as 'shell'")
 		}
 
 		ec := loadECSCtx(env)
