@@ -84,3 +84,11 @@ func secretID(arnPrefix, implicit, external string) string {
 	}
 	return arnPrefix + ":" + name
 }
+
+// SecretID returns the identifier for the Secrets Manager API of a secret
+// that a name or a full ARN identifies. It applies the rule of the secrets of
+// an app config: a full ARN is used as it is, and a name gets the ARN prefix
+// unless a partial ARN cannot identify it.
+func SecretID(arnPrefix, nameOrARN string) string {
+	return secretID(arnPrefix, nameOrARN, nameOrARN)
+}

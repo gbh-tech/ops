@@ -114,11 +114,17 @@ changesets / commitlint tooling).
   from the config, and writes a secret as a reference to a variable
   (`OPS_SECRET_<UNIT>__<NAME>`) that `cmd/local` sets in the environment of
   `docker compose`. Never write a secret value to the file.
+  `DiscoverValues` finds the same units for `ops local env`, which gives the
+  values to a process on the host: it needs no `Dockerfile`, and `cmd/local`
+  renders and writes nothing for it.
 - `pkg/secretstore` — reads secret values on a developer machine from the
   provider that `secrets.provider` selects (AWS Secrets Manager or the `op`
-  CLI of 1Password). A deploy does not use it.
+  CLI of 1Password). A deploy does not use it. `Store.Personal` reads the
+  personal secret of the developer (`secrets.personal.name`, AWS only) for
+  the `ops local` commands. It makes no call when the config sets none, and
+  the STS call only for a name with the `{user}` placeholder.
 - `pkg/shellenv` — formats variables as shell `export` lines for
-  `ops secrets export`.
+  `ops secrets export` and `ops local env`.
 - `pkg/reviewapp/render` — renders a unit's `deploy/config.toml` for the
   review app section into the `UnitSpec` that travels in the manifest. The
   client renders; the controller never reads the repository. The helper unit

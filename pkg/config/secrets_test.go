@@ -59,3 +59,55 @@ func TestSecretsConfigFromFile(t *testing.T) {
 		t.Errorf("secrets section = %+v", cfg.Secrets)
 	}
 }
+
+func TestResolvedPersonalName(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name    string
+		cfg     SecretsConfig
+		want    string
+		wantErr string
+	}{
+		{name: "no personal secret", cfg: SecretsConfig{}},
+		{
+			name: "name with the user placeholder",
+			cfg:  SecretsConfig{Personal: PersonalSecretConfig{Name: "personal/{user}"}},
+			want: "personal/{user}",
+		},
+		{
+			name: "name without a placeholder",
+			cfg:  SecretsConfig{Provider: SecretsProviderAWS, Personal: PersonalSecretConfig{Name: "personal/shared"}},
+			want: "personal/shared",
+		},
+		{
+			name:    "unknown placeholder",
+			cfg:     SecretsConfig{Personal: PersonalSecretConfig{Name: "personal/{email}"}},
+			wantErr: "the placeholder {email}",
+		},
+		{
+			name: "1password has no personal secret",
+			cfg: SecretsConfig{
+				Provider:    SecretsProviderOnePassword,
+				OnePassword: OnePasswordConfig{Vault: "dev"},
+				Personal:    PersonalSecretConfig{Name: "personal/{user}"},
+			},
+			wantErr: `works with the "aws" provider only`,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := tt.cfg.ResolvedPersonalName()
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("error = %v, want it to contain %q", err, tt.wantErr)
+				}
+				return
+			}
+			if err != nil || got != tt.want {
+				t.Errorf("ResolvedPersonalName() = %q, %v; want %q", got, err, tt.want)
+			}
+		})
+	}
+}
