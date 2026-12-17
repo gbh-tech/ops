@@ -276,6 +276,12 @@ func (s *session) fileArgs(verb ...string) []string {
 // "NAME=value" entries for the environment of Docker Compose. An empty
 // selection means all the units.
 func (s *session) secretEnv(selected []string) []string {
+	// The store makes this check, but the returns below come before the
+	// store. Without it, a config that the store rejects stops the command
+	// only when a unit declares a secret.
+	if _, err := s.cfg.Secrets.ResolvedPersonalName(); err != nil {
+		log.Fatal("Invalid secrets config", "err", err)
+	}
 	if len(s.rendered.SecretVars) == 0 {
 		return nil
 	}

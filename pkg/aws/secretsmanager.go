@@ -93,6 +93,11 @@ func parseSecretObject(secretID, value string) (map[string]string, error) {
 	if err := json.Unmarshal([]byte(value), &blob); err != nil {
 		return nil, fmt.Errorf("secret %q is not a JSON object: %w", secretID, err)
 	}
+	// The JSON value null gives a nil map and no error. The object {} gives
+	// an empty map.
+	if blob == nil {
+		return nil, fmt.Errorf("secret %q is not a JSON object: the value is null", secretID)
+	}
 	result := make(map[string]string, len(blob))
 	for key, raw := range blob {
 		str, ok := raw.(string)

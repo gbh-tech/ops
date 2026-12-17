@@ -2,6 +2,9 @@ package local
 
 import (
 	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -188,5 +191,90 @@ func TestOverlayDeclared(t *testing.T) {
 
 	if names := overlayDeclared(values, nil); len(names) != 0 {
 		t.Errorf("replaced names without a personal secret = %v, want none", names)
+	}
+}
+
+func TestResolveCommand(t *testing.T) {
+	t.Parallel()
+
+	bin := t.TempDir()
+	tool := filepath.Join(bin, "project-tool")
+	if err := os.WriteFile(tool, []byte("#!/bin/sh\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	// A file that is not executable is not a command.
+	if err := os.WriteFile(filepath.Join(bin, "notes"), []byte("text\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	empty := t.TempDir()
+	sh, err := exec.LookPath("sh")
+	if err != nil {
+		t.Skip("no sh in PATH")
+	}
+	list := func(dirs ...string) string {
+		return "PATH=" + strings.Join(dirs, string(filepath.ListSeparator))
+	}
+
+	tests := []struct {
+		name    string
+		command string
+		environ []string
+		want    string
+		wantErr bool
+	}{
+		{
+			name:    "a command that only the PATH of the values has",
+			command: "project-tool",
+			environ: []string{"HOME=/home/dev", list(empty, bin)},
+			want:    tool,
+		},
+		{
+			name:    "the PATH of the values replaces the PATH of ops",
+			command: "sh",
+			environ: []string{list(empty)},
+			wantErr: true,
+		},
+		{
+			name:    "no PATH in the values",
+			command: "sh",
+			environ: []string{"HOME=/home/dev"},
+			want:    sh,
+		},
+		{
+			name:    "a path needs no search",
+			command: tool,
+			environ: []string{list(empty)},
+			want:    tool,
+		},
+		{
+			name:    "a file that is not executable",
+			command: "notes",
+			environ: []string{list(bin)},
+			wantErr: true,
+		},
+		{
+			name:    "an entry that is not an absolute path",
+			command: "project-tool",
+			environ: []string{list("", ".", "bin")},
+			wantErr: true,
+		},
+		{
+			name:    "the last PATH entry of the environment",
+			command: "project-tool",
+			environ: []string{list(empty), list(bin)},
+			want:    tool,
+		},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+			got, err := resolveCommand(tt.command, tt.environ)
+			if (err != nil) != tt.wantErr || got != tt.want {
+				t.Errorf("resolveCommand(%q) = %q, %v; want %q, error %v", tt.command, got, err, tt.want, tt.wantErr)
+			}
+			if tt.wantErr && !errors.Is(err, exec.ErrNotFound) {
+				t.Errorf("resolveCommand(%q) error = %v; want exec.ErrNotFound", tt.command, err)
+			}
+		})
 	}
 }

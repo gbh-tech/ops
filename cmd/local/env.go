@@ -252,11 +252,42 @@ func commandEnviron(base []string, values map[string]string) []string {
 	return out
 }
 
+// resolveCommand returns the path of the executable of the command. It
+// searches the PATH of environ, the environment that the command gets, and
+// not the PATH of the ops process: a value of the unit or of the personal
+// secret can set PATH, and env(1) finds the command with the new value. A name
+// with a slash is a path, and no search is necessary. As exec.LookPath, the
+// search skips an entry of PATH that is not an absolute path.
+func resolveCommand(name string, environ []string) (string, error) {
+	if strings.ContainsRune(name, filepath.Separator) {
+		return exec.LookPath(name)
+	}
+	path, ok := "", false
+	for _, entry := range environ {
+		if value, found := strings.CutPrefix(entry, "PATH="); found {
+			path, ok = value, true
+		}
+	}
+	if !ok {
+		return exec.LookPath(name)
+	}
+	for _, dir := range filepath.SplitList(path) {
+		if !filepath.IsAbs(dir) {
+			continue
+		}
+		// A path with a separator makes exec.LookPath check this file only.
+		if found, err := exec.LookPath(filepath.Join(dir, name)); err == nil {
+			return found, nil
+		}
+	}
+	return "", fmt.Errorf("%q: %w", name, exec.ErrNotFound)
+}
+
 // execCommand replaces the ops process with the command, so the command gets
 // the terminal and the signals of the caller, and its exit code is the exit
 // code that the caller sees. It returns only when it stops the process.
 func execCommand(command []string, environ []string) {
-	path, err := exec.LookPath(command[0])
+	path, err := resolveCommand(command[0], environ)
 	if err != nil {
 		log.Fatal("The command does not exist or is not executable", "command", command[0])
 	}

@@ -104,6 +104,11 @@ func TestFetchSecretObject(t *testing.T) {
 			wantErr: "is not a JSON object",
 		},
 		{
+			name:    "the JSON value null",
+			client:  fakeSecretValue{value: aws.String(`null`)},
+			wantErr: "is not a JSON object",
+		},
+		{
 			name:    "binary secret",
 			client:  fakeSecretValue{},
 			wantErr: "no string value",
