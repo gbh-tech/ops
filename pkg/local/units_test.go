@@ -103,3 +103,44 @@ func TestDiscoverWithoutLocalSection(t *testing.T) {
 		t.Errorf("Discover = %+v, %v; want no units and no error", units, err)
 	}
 }
+
+// TestDiscoverValuesNeedsNoDockerfile checks the discovery of a command that
+// reads the values of a unit and builds no image.
+func TestDiscoverValuesNeedsNoDockerfile(t *testing.T) {
+	t.Parallel()
+
+	apps := filepath.Join(t.TempDir(), "apps")
+	writeFile(t, filepath.Join(apps, "api", "deploy", "config.toml"), `
+[global]
+name = "public-api"
+
+[global.environment]
+LOG_LEVEL = "info"
+REGION = "us-east-1"
+
+[local]
+secrets = ["API_TOKEN"]
+
+[local.environment]
+LOG_LEVEL = "debug"
+`)
+
+	units, err := DiscoverValues(&config.OpsConfig{AppsDir: apps}, "local")
+	if err != nil {
+		t.Fatalf("DiscoverValues returned an error: %v", err)
+	}
+	if len(units) != 1 || units[0].ID != "public-api" {
+		t.Fatalf("units = %+v, want the unit public-api", units)
+	}
+	unit := units[0]
+	if filepath.Base(unit.Root) != "api" {
+		t.Errorf("Root = %q, want the directory api", unit.Root)
+	}
+	wantEnv := map[string]string{"LOG_LEVEL": "debug", "REGION": "us-east-1"}
+	if !reflect.DeepEqual(unit.Section.Environment, wantEnv) {
+		t.Errorf("Environment = %v, want %v (the local section replaces the global value)", unit.Section.Environment, wantEnv)
+	}
+	if !reflect.DeepEqual(unit.Secrets, []string{"API_TOKEN"}) {
+		t.Errorf("Secrets = %v, want [API_TOKEN]", unit.Secrets)
+	}
+}

@@ -120,6 +120,7 @@ func TestLocalVerbs(t *testing.T) {
 		"status":  nil,
 		"logs":    nil,
 		"run":     nil,
+		"env":     nil,
 	}
 	for name, aliases := range want {
 		c, _, err := Command.Find([]string{name})

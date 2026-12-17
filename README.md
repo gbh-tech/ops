@@ -508,7 +508,7 @@ secrets = ["DATABASE_URL", "API_TOKEN"]
 #### Secret provider
 
 The `secrets:` section of `.ops/config.yaml` selects where `ops secrets export`
-reads the values from. It does not change a deploy: an ECS task always gets
+and `ops local` read the values from. It does not change a deploy: an ECS task always gets
 its secrets from AWS Secrets Manager, and `ops secrets list` always shows the
 Secrets Manager references.
 
@@ -542,6 +542,44 @@ With `1password`, `secret` is the title of an item in the same vault, and
 `key` is the label of a field. A `secret` with a full `arn:` value stops the
 command, because only AWS Secrets Manager can read it.
 
+#### Personal secret
+
+A developer can keep the values that differ from those of the team in a
+personal secret, for example a private API key. `secrets.personal.name` turns
+it on:
+
+```yaml
+secrets:
+  personal:
+    name: personal/{user}   # {user} is the IAM user name of the AWS credentials
+```
+
+- The `ops local` commands read the personal secret after the secrets of the
+  units. No other command and no deploy reads it.
+- The value of the secret is a JSON object. Each key is a variable name, and
+  each value is a string.
+- `ops local env` adds each key to its output, and a key replaces a value of
+  the same name.
+- `ops local deploy` and `ops local run` replace the value of a secret that a
+  unit declares. They ignore each other key, because the Compose file has a
+  variable only for a declared secret.
+- The personal secret is optional: a developer without one gets the values of
+  the team. Each other error of the read stops the command, for example an
+  access error.
+- For AWS credentials that do not belong to an IAM user, such as an assumed
+  role, ops skips the personal secret and prints a warning. Set
+  `OPS_PERSONAL_SECRET` to the name or the ARN of the secret. The variable
+  replaces `secrets.personal.name`; it has no effect when the config does not
+  set that key.
+- The personal secret needs the `aws` provider. With `provider: 1password`,
+  `secrets.personal` stops the command.
+- ops makes no call for the personal secret when the config does not set it.
+- Give each developer access to their secret only. With the name above, an
+  IAM policy can use `personal/${aws:username}` in the resource, with
+  `-??????` for the suffix that Secrets Manager adds to the ARN of a secret.
+  If the command stops with an access error for a developer who has no
+  personal secret, also allow the name without the suffix.
+
 The two commands need the `ecs` deployment backend on AWS in the ops config,
 because they read `deploy/config.toml`.
 
@@ -572,6 +610,12 @@ ops local logs --follow public-api
 
 # Run a one-off command in a new container of a unit
 ops local run public-api -- npm run migrate
+
+# Without Docker: load the values of a unit into the current shell
+eval "$(ops local env public-api)"
+
+# Without Docker: run a command on this machine with the values of a unit
+ops local env public-api -- npm run dev
 
 # Remove the containers and the network; --volumes also removes the data
 ops local destroy
@@ -632,6 +676,48 @@ local:
   the containers by the project name.
 - `ops catalog` lists `local` in the environments of a unit that has the
   section. A workflow that runs a job for each environment must skip it.
+
+#### `local env`
+
+`ops local env` gives the values of the local environment to a process that
+runs on this machine without Docker. It needs no Docker and no `Dockerfile`,
+and it writes no file.
+
+```bash
+# Print "export NAME='value'" lines, to load with eval
+eval "$(ops local env public-api)"
+
+# Run a command with the values; the exit code is that of the command
+ops local env public-api -- npm run dev
+
+# The secrets of all the units, without the environment values
+eval "$(ops local env)"
+```
+
+- With a unit, the values are the `environment` of the `[global]` and
+  `[local]` sections, then the secrets of the `[local]` section, then the
+  [personal secret](#personal-secret). A later value replaces an earlier value
+  of the same name.
+- The unit is the `name` of the app or the name of its directory.
+- Run the command from the repository root, as each ops command. The command
+  after `--` starts in that directory.
+- Without a unit, the values are the secrets of all the units and the personal
+  secret. The environment values are not part of the result, because they
+  differ between units. Two units that read one variable from different
+  secrets stop the command. In single-repo mode the repository has one unit,
+  and the command gives all its values.
+- On an error the command prints nothing on stdout and starts no command, so
+  `eval` never loads a partial set of variables. When stdout is a terminal the
+  command prints the variable names only.
+- In a script, use the form below. `eval` of an empty text has the exit status
+  0, so the first form hides a failure from the script.
+- The values of `[local.environment]` are those of the containers. A host name
+  of a dependency, such as `postgres`, resolves in the Compose network and not
+  on this machine.
+
+```sh
+exports="$(ops local env public-api)" && eval "$exports"
+```
 
 ### Global flags
 

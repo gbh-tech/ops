@@ -45,7 +45,10 @@ A unit is part of the local environment when its deploy/config.toml has the
 as a database, come from local.dependencies in the ops config.
 
 ops reads the secrets of each unit from the secret provider and passes them to
-Docker Compose in memory. ops writes no secret value to a file.`,
+Docker Compose in memory. ops writes no secret value to a file.
+
+"ops local env" gives the same values to a process that runs on this machine
+without Docker.`,
 }
 
 var deployCmd = &cobra.Command{
@@ -304,7 +307,49 @@ func (s *session) secretEnv(selected []string) []string {
 		}
 		values[unit.ID] = unitValues
 	}
+
+	// The Compose file has a variable only for a secret that a unit declares,
+	// so the personal secret replaces the values of those names only.
+	personal := personalValues(ctx, store)
+	for _, unit := range units {
+		if names := overlayDeclared(values[unit.ID], personal); len(names) > 0 {
+			log.Info("The personal secret replaces values", "unit", unit.ID, "names", names)
+		}
+	}
 	return secretEnviron(s.rendered.SecretVars, values)
+}
+
+// personalValues reads the personal secret of the developer and returns its
+// values, or nil when the config sets none or the developer has none.
+func personalValues(ctx context.Context, store *secretstore.Store) map[string]string {
+	if !store.HasPersonal() {
+		return nil
+	}
+	personal, err := store.Personal(ctx)
+	if err != nil {
+		log.Fatal("Failed to read the personal secret", "err", err)
+	}
+	switch {
+	case personal.Skipped != "":
+		log.Warn("No personal secret: " + personal.Skipped)
+	case personal.Values != nil:
+		log.Info("Read the personal secret", "name", personal.Name, "count", len(personal.Values))
+	}
+	return personal.Values
+}
+
+// overlayDeclared replaces each value of values that personal also has, and
+// returns the names that it replaced, sorted. It adds no name to values.
+func overlayDeclared(values, personal map[string]string) []string {
+	names := []string{}
+	for name := range values {
+		if value, ok := personal[name]; ok {
+			values[name] = value
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return names
 }
 
 func unitsWithSecrets(units []pkglocal.DiscoveredUnit, selected []string) []pkglocal.DiscoveredUnit {
@@ -387,5 +432,5 @@ func init() {
 	logsCmd.Flags().BoolP("follow", "f", false, "Follow the log output")
 	logsCmd.Flags().Int("tail", 100, "Number of lines to show from the end of the logs of each container")
 
-	Command.AddCommand(deployCmd, sleepCmd, wakeCmd, destroyCmd, statusCmd, logsCmd, runCmd)
+	Command.AddCommand(deployCmd, sleepCmd, wakeCmd, destroyCmd, statusCmd, logsCmd, runCmd, envCmd)
 }

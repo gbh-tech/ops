@@ -132,6 +132,19 @@ exports="$(ops secrets export --app <app> --env <env>)" && eval "$exports"
 
 - `ops local deploy` and `ops local run` read the same secrets and give them to
   Docker Compose in memory.
+- `ops local env <unit>` prints the environment values and the secrets of a
+  unit of the local environment as `export` lines. The rules of
+  `ops secrets export` apply to it.
+- In an agent session, use only `ops local env <unit> -- <command>`. The
+  output of a command of an agent is not a terminal, so the form without a
+  command prints each secret value into the session. With a command, ops
+  prints no value and starts the command only when each read passes.
+- `ops local env` runs from the repository root, and the command starts
+  there.
+- For the variable names of a unit, use `ops vars` and `ops secrets list`.
+- When the ops config sets `secrets.personal.name`, the `ops local` commands
+  also read the personal secret of the developer. Do not create, change, or
+  delete a personal secret.
 
 ## Rules
 

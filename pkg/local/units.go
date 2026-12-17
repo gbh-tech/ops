@@ -25,8 +25,19 @@ type DiscoveredUnit struct {
 // in their deploy config, sorted by ID. A unit without that section is not
 // part of the local environment. In mono-repo mode it reads
 // <apps dir>/*/deploy/config.toml; in single-repo mode it reads
-// deploy/config.toml.
+// deploy/config.toml. Each unit must have a Dockerfile, because the local
+// environment builds an image of each unit.
 func Discover(cfg *config.OpsConfig, env string) ([]DiscoveredUnit, error) {
+	return discover(cfg, env, true)
+}
+
+// DiscoverValues returns the same units as Discover for a command that reads
+// the values of a unit and builds no image. A unit needs no Dockerfile.
+func DiscoverValues(cfg *config.OpsConfig, env string) ([]DiscoveredUnit, error) {
+	return discover(cfg, env, false)
+}
+
+func discover(cfg *config.OpsConfig, env string, needDockerfile bool) ([]DiscoveredUnit, error) {
 	paths := []string{}
 	if cfg.IsMonoRepo() {
 		for _, root := range cfg.AppsDirPaths() {
@@ -61,9 +72,11 @@ func Discover(cfg *config.OpsConfig, env string) ([]DiscoveredUnit, error) {
 		}
 
 		root := filepath.Dir(filepath.Dir(path))
-		dockerfile := filepath.Join(root, "Dockerfile")
-		if info, err := os.Stat(dockerfile); err != nil || !info.Mode().IsRegular() {
-			return nil, fmt.Errorf("%s: the unit has no Dockerfile at %s", path, dockerfile)
+		if needDockerfile {
+			dockerfile := filepath.Join(root, "Dockerfile")
+			if info, err := os.Stat(dockerfile); err != nil || !info.Mode().IsRegular() {
+				return nil, fmt.Errorf("%s: the unit has no Dockerfile at %s", path, dockerfile)
+			}
 		}
 
 		refs, err := pkgapp.NormalizeSecretRefs(section.Secrets)

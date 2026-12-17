@@ -3,12 +3,20 @@ package aws
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
+	"github.com/aws/aws-sdk-go-v2/service/secretsmanager/types"
 )
+
+// SecretValueAPI is the Secrets Manager call that reads the value of a
+// secret.
+type SecretValueAPI interface {
+	GetSecretValue(ctx context.Context, params *secretsmanager.GetSecretValueInput, optFns ...func(*secretsmanager.Options)) (*secretsmanager.GetSecretValueOutput, error)
+}
 
 // NewSecretsManagerClient returns a Secrets Manager client using the given AWS
 // config. Pass the result of NewAWSConfig to satisfy the aws.Config parameter.
@@ -47,6 +55,49 @@ func FetchSecretKeys(ctx context.Context, client *secretsmanager.Client, secretA
 		str, ok := raw.(string)
 		if !ok {
 			return nil, fmt.Errorf("key %q in secret %s is not a string value (got %T)", key, secretARN, raw)
+		}
+		result[key] = str
+	}
+	return result, nil
+}
+
+// FetchSecretObject fetches the secret and returns each key of its JSON value.
+// found is false, with no error, when the secret does not exist or has no
+// current value. Each other failure is an error, for example a caller that
+// has no access.
+func FetchSecretObject(ctx context.Context, client SecretValueAPI, secretID string) (values map[string]string, found bool, err error) {
+	out, err := client.GetSecretValue(ctx, &secretsmanager.GetSecretValueInput{
+		SecretId: aws.String(secretID),
+	})
+	if err != nil {
+		var notFound *types.ResourceNotFoundException
+		if errors.As(err, &notFound) {
+			return nil, false, nil
+		}
+		return nil, false, fmt.Errorf("fetching secret %q: %w", secretID, err)
+	}
+	if out.SecretString == nil {
+		return nil, false, fmt.Errorf("secret %q has no string value (binary secrets are not supported)", secretID)
+	}
+	values, err = parseSecretObject(secretID, *out.SecretString)
+	if err != nil {
+		return nil, false, err
+	}
+	return values, true, nil
+}
+
+// parseSecretObject returns the keys of the JSON value of a secret. The value
+// must be a JSON object, and each of its values must be a string.
+func parseSecretObject(secretID, value string) (map[string]string, error) {
+	blob := map[string]any{}
+	if err := json.Unmarshal([]byte(value), &blob); err != nil {
+		return nil, fmt.Errorf("secret %q is not a JSON object: %w", secretID, err)
+	}
+	result := make(map[string]string, len(blob))
+	for key, raw := range blob {
+		str, ok := raw.(string)
+		if !ok {
+			return nil, fmt.Errorf("key %q in secret %s is not a string value (got %T)", key, secretID, raw)
 		}
 		result[key] = str
 	}
@@ -95,11 +146,22 @@ func (r *SecretReader) RegionFor(secretID string) string {
 // FetchKeys returns the plaintext string of each key in keys from the JSON
 // value of the secret. See FetchSecretKeys.
 func (r *SecretReader) FetchKeys(ctx context.Context, secretID string, keys []string) (map[string]string, error) {
+	return FetchSecretKeys(ctx, r.client(ctx, secretID), secretID, keys)
+}
+
+// FetchObject returns each key of the JSON value of the secret. See
+// FetchSecretObject.
+func (r *SecretReader) FetchObject(ctx context.Context, secretID string) (map[string]string, bool, error) {
+	return FetchSecretObject(ctx, r.client(ctx, secretID), secretID)
+}
+
+// client returns the client of the region that a read of secretID goes to.
+func (r *SecretReader) client(ctx context.Context, secretID string) *secretsmanager.Client {
 	region := r.RegionFor(secretID)
 	client, ok := r.clients[region]
 	if !ok {
 		client = NewSecretsManagerClient(NewAWSConfig(ctx, region, r.profile))
 		r.clients[region] = client
 	}
-	return FetchSecretKeys(ctx, client, secretID, keys)
+	return client
 }
