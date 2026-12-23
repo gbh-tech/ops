@@ -132,6 +132,13 @@ func UseBackends(c *cobra.Command) {
 		UseBackend(c, func(cfg *config.OpsConfig, cmd *cobra.Command) {
 			runWerf(cfg, werf.Options{Command: "render", Env: requireEnv(cmd)})
 		}, []string{"app", "tag", "app-config"})
+	case "logs":
+		c.Short = "Print recent logs of an ECS service or a Kubernetes Deployment"
+		c.Long = `Print the recent logs of an app.
+
+  ecs   reads the CloudWatch logs of the ECS service
+  werf  runs "kubectl logs" for one pod of the Deployment that --app names`
+		UseBackend(c, werfLogs, []string{"app-config"})
 	}
 }
 

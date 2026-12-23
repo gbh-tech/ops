@@ -22,6 +22,17 @@ func TestUnsupportedFlags(t *testing.T) {
 	}
 }
 
+func TestCheckRestartTarget(t *testing.T) {
+	t.Parallel()
+
+	if checkRestartTarget("", false) == nil || checkRestartTarget("api", true) == nil {
+		t.Error("restart must need exactly one of --app and --all")
+	}
+	if checkRestartTarget("api", false) != nil || checkRestartTarget("", true) != nil {
+		t.Error("restart must accept --app or --all")
+	}
+}
+
 func TestCheckEnv(t *testing.T) {
 	t.Parallel()
 

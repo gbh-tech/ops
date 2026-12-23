@@ -44,6 +44,9 @@ A unit is part of the local environment when its deploy/config.toml has the
 [local] section (or the section that local.env names). The dependencies, such
 as a database, come from local.dependencies in the ops config.
 
+A repository that has its own Compose file sets local.compose_file, and the
+commands run that file as it is.
+
 ops reads the secrets of each unit from the secret provider and passes them to
 Docker Compose in memory. ops writes no secret value to a file.
 
@@ -66,6 +69,9 @@ mounts and the command of that table, for example to reload on a file change.`,
   ops local deploy public-api`,
 	Run: func(cmd *cobra.Command, args []string) {
 		dev, _ := cmd.Flags().GetBool("dev")
+		if runRepoCompose(dev, append([]string{"up", "--detach", "--build", "--remove-orphans"}, args...)) {
+			return
+		}
 		s := prepare(dev)
 		s.requireServices(args)
 		runCompose(append(s.fileArgs("up", "--detach", "--build", "--remove-orphans"), args...), s.secretEnv(args))
@@ -144,10 +150,31 @@ Without a command the container runs the command of the unit.`,
 	Args: cobra.MinimumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		dev, _ := cmd.Flags().GetBool("dev")
+		if runRepoCompose(dev, append([]string{"run", "--rm"}, args...)) {
+			return
+		}
 		s := prepare(dev)
 		s.requireServices(args[:1])
 		runCompose(append(s.fileArgs("run", "--rm"), args...), s.secretEnv(args[:1]))
 	},
+}
+
+// runRepoCompose runs a verb with local.compose_file. It returns false when
+// the config does not set that key.
+func runRepoCompose(dev bool, verb []string) bool {
+	cfg := config.LoadConfig()
+	if cfg.Local.ComposeFile == "" {
+		return false
+	}
+	if dev {
+		log.Fatal("--dev needs the units of ops; local.compose_file has its own mounts and commands")
+	}
+	root, err := os.Getwd()
+	if err != nil {
+		log.Fatal("Failed to read the working directory", "err", err)
+	}
+	runCompose(fileArgs(projectName(cfg), root, filepath.Join(root, cfg.Local.ComposeFile), verb...), nil)
+	return true
 }
 
 // session is the rendered local environment of one command.

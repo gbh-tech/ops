@@ -57,6 +57,7 @@ var commandGroups = map[string]string{
 	"cleanup":        groupDeploy,
 	"destroy":        groupDeploy,
 	"status":         groupOperate,
+	"restart":        groupOperate,
 	"logs":           groupOperate,
 	"run":            groupOperate,
 	"schedule-run":   groupOperate,
@@ -105,6 +106,7 @@ func init() {
 	rootCmd.AddCommand(localcmd.Command)
 	rootCmd.AddCommand(deploy.DestroyCommand)
 	rootCmd.AddCommand(deploy.PlanCommand)
+	rootCmd.AddCommand(deploy.RestartCommand)
 
 	for _, c := range ecscmd.TopLevelCommands() {
 		deploy.UseBackends(c)

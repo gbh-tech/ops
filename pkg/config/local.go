@@ -12,6 +12,9 @@ type LocalConfig struct {
 	Env string `mapstructure:"env"`
 	// Project is the Compose project name. Defaults to the ops project name.
 	Project string `mapstructure:"project"`
+	// ComposeFile is a Compose file of the repository, relative to its root.
+	// ops local runs it as it is: it renders no unit and reads no secret.
+	ComposeFile string `mapstructure:"compose_file"`
 	// Dependencies are the services that the units need on a developer
 	// machine, such as a database or a cache. The key is the service name,
 	// which is also the host name that the units connect to.
