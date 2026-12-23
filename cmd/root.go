@@ -50,6 +50,7 @@ const (
 var commandGroups = map[string]string{
 	"deploy":         groupDeploy,
 	"render":         groupDeploy,
+	"plan":           groupDeploy,
 	"wait":           groupDeploy,
 	"rollback":       groupDeploy,
 	"db-migrate":     groupDeploy,
@@ -103,12 +104,10 @@ func init() {
 	rootCmd.AddCommand(reviewappcmd.Command)
 	rootCmd.AddCommand(localcmd.Command)
 	rootCmd.AddCommand(deploy.DestroyCommand)
+	rootCmd.AddCommand(deploy.PlanCommand)
 
 	for _, c := range ecscmd.TopLevelCommands() {
-		if c.Name() == "render" {
-			// "ops render" also runs "werf render" when the config selects werf.
-			deploy.UseBackend(c, "render", []string{"app", "tag", "app-config"})
-		}
+		deploy.UseBackends(c)
 		rootCmd.AddCommand(c)
 	}
 

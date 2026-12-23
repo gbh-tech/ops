@@ -137,6 +137,8 @@ account, the ARNs and the registry URL of that environment.`,
 		case "werf":
 			rows = append(rows,
 				[]string{"werf.services", utils.JoinOrDash(cfg.Werf.Services)},
+				[]string{"werf.repo", utils.OrDash(cfg.WerfRepo(env))},
+				[]string{"k8s.context", utils.OrDash(cfg.K8s.ContextFor(env))},
 			)
 		}
 
