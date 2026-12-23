@@ -8,6 +8,8 @@ import (
 type AzureConfig struct {
 	Location      string `mapstructure:"location"`
 	ResourceGroup string `mapstructure:"resource_group"`
+	// SubscriptionID is the subscription of the cluster and the registry.
+	SubscriptionID string `mapstructure:"subscription_id"`
 }
 
 func CheckAzureConfig(config AzureConfig) {

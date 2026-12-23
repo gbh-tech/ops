@@ -122,6 +122,7 @@ account, the ARNs and the registry URL of that environment.`,
 			rows = append(rows,
 				[]string{"azure.location", cfg.Azure.Location},
 				[]string{"azure.resource_group", cfg.Azure.ResourceGroup},
+				[]string{"azure.subscription_id", utils.OrDash(cfg.Azure.SubscriptionID)},
 			)
 		}
 

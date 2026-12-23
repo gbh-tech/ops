@@ -1,12 +1,41 @@
 package azure
 
 import (
+	"errors"
+	"os"
+	"os/exec"
+	"strings"
+
 	"ops/pkg/utils"
 
 	"charm.land/log/v2"
 )
 
-func ACRLogin() {
+// ACRLogin logs Docker in to an Azure Container Registry.
+func ACRLogin(url, subscription string) {
 	utils.CheckBinary("az")
-	log.Warn("[WIP] az container-registry has not yet been implemented.")
+	args, err := acrLoginArgs(url, subscription)
+	if err != nil {
+		log.Fatal("Cannot log in to the registry", "url", url, "err", err)
+	}
+	cmd := exec.Command("az", args...)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		log.Fatal("Failed to log in to Azure Container Registry", "url", url, "err", err)
+	}
+	log.Info("Logged in to Azure Container Registry", "url", url)
+}
+
+func acrLoginArgs(url, subscription string) ([]string, error) {
+	host, _, _ := strings.Cut(strings.TrimPrefix(url, "https://"), "/")
+	name, ok := strings.CutSuffix(host, ".azurecr.io")
+	if !ok || name == "" {
+		return nil, errors.New("the registry URL must be <name>.azurecr.io; check registry.url in the ops config")
+	}
+	args := []string{"acr", "login", "--name", name}
+	if subscription != "" {
+		args = append(args, "--subscription", subscription)
+	}
+	return args, nil
 }

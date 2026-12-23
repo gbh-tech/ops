@@ -2,16 +2,29 @@ package k8s
 
 import (
 	"errors"
+	"os"
 	"os/exec"
 	"strings"
 
 	"charm.land/log/v2"
 )
 
-func aksCredentialsCommand(clusterName, resourceGroup string, overwrite bool) []string {
-	cmd := []string{"az", "aks", "get-credentials", "--resource-group", resourceGroup, "--name", clusterName}
-	if overwrite {
-		cmd = append(cmd, "--overwrite-existing")
+// AKSCluster identifies an AKS cluster. Context is the name of the kube
+// config context to write; az uses the cluster name when it is empty.
+type AKSCluster struct {
+	Name, ResourceGroup, Subscription, Context string
+}
+
+func aksCredentialsCommand(c AKSCluster) []string {
+	cmd := []string{
+		"az", "aks", "get-credentials",
+		"--resource-group", c.ResourceGroup,
+		"--name", c.Name,
+		"--subscription", c.Subscription,
+		"--overwrite-existing",
+	}
+	if c.Context != "" {
+		cmd = append(cmd, "--context", c.Context)
 	}
 	return cmd
 }
@@ -40,10 +53,9 @@ func CredentialsRequired(clusterName string) bool {
 }
 
 // UpdateConfigForAKS fetches the credentials of an AKS cluster into the kube
-// config. With overwrite, an entry with the same name is replaced; without
-// it, az asks before it replaces an entry that differs.
-func UpdateConfigForAKS(clusterName string, resourceGroup string, overwrite bool) {
-	cmd := aksCredentialsCommand(clusterName, resourceGroup, overwrite)
+// config, replaces the entry with the same name and selects it.
+func UpdateConfigForAKS(c AKSCluster) {
+	cmd := aksCredentialsCommand(c)
 
 	log.Info(
 		"Executing command:",
@@ -52,7 +64,8 @@ func UpdateConfigForAKS(clusterName string, resourceGroup string, overwrite bool
 	)
 
 	aksCredentials := exec.Command(cmd[0], cmd[1:]...)
-	if _, err := aksCredentials.Output(); err != nil {
+	aksCredentials.Stderr = os.Stderr
+	if err := aksCredentials.Run(); err != nil {
 		var execError *exec.Error
 		if errors.As(err, &execError) {
 			log.Fatal("Command execution failed", "name", execError.Name, "err", execError.Err)
