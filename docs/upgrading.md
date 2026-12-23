@@ -82,14 +82,24 @@ Examine each use of these commands in a workflow, a Taskfile, or a script.
   set the variable. `ops deploy werf --command <command>` still uses `env` of
   the ops config when `--env` is absent.
 - `ops deploy` and `ops render` stop on a flag that the active backend does not
-  use: `--app`, `--tag`, `--skip-migrations`, and `--app-config` on werf, and
-  `--repo` on ecs.
+  use: `--app`, `--skip-migrations`, and `--app-config` on werf, and `--repo`
+  and `--service` on ecs. `ops render` also stops on `--tag` on werf.
 - `ops deploy werf` stops when `--command` is absent or not a werf command of
   ops. Before, it did nothing and its exit status was 0.
 - `werf dismiss` gets no `--values` and no `--secret-values` argument from ops.
   `werf dismiss` does not have these flags.
-- `ops kube-config --resource-group <group>` always gets the credentials and
-  replaces the kube config entry that has the same cluster name.
+- On the werf backend, a directory in `werf.values` or `werf.secrets` that has
+  files for more than one environment stops the command. Before, werf merged
+  the files of all the environments. Move the files of an environment to
+  `werf.values_files` and `werf.secrets_files` with `{env}`, for example
+  `.helm/values/{env}.yaml`. Compare `ops render` before and after.
+- On the werf backend, the default image repository has the environment of
+  `--env`. Before, it had `env` of the ops config. The first deployment of
+  another environment builds the images again.
+- `ops deploy werf --command secrets` stops. It never was a werf command.
+- `ops kube-config` on Azure always gets the credentials and replaces the kube
+  config entry that has the same name. Before, it selected a context with a
+  similar name.
 - `ops catalog` lists `local` in the environments of an app that has the
   `[local]` section. A workflow that runs a job for each environment of the
   catalog must skip `local`.

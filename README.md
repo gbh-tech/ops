@@ -226,8 +226,9 @@ ops env --env staging
 
 ### `kube-config`
 
-The cluster name defaults to `k8s.cluster_name_prefix` plus the default
-environment of the config.
+The cluster name is `k8s.cluster_name` (it accepts `{env}`), or
+`k8s.cluster_name_prefix` plus the environment. `--env` selects the
+environment; the default is `env` of the config.
 
 ```bash
 # Configure kubectl context for AWS EKS
@@ -237,29 +238,35 @@ ops kube-config
 ops kube-config --cluster-name gbh-production
 
 # Configure kubectl context for Azure AKS (the config must select azure)
+ops kube-config --env stage
 ops kube-config --provider azure --cluster-name gbh-staging --resource-group gbh-rg
 ```
 
-The AKS login needs the Azure CLI (`az`) with an active session, the `azure:`
-section in `.ops/config.yaml`, and the `AZURE_SUBSCRIPTION_ID` environment
-variable. The command does not select the subscription: `az` uses its active
-subscription. Run `az account set --subscription "$AZURE_SUBSCRIPTION_ID"`
-first, or the command can get a cluster with the same name from another
-subscription. With the `aws` provider the command runs the EKS login and does not
-read `--resource-group`.
+The AKS login needs the Azure CLI (`az`) with an active session and the `azure:`
+section in `.ops/config.yaml`. It always fetches the credentials, replaces a
+kube config entry with the same name, and selects it.
 
-- Without `--resource-group`, the command looks for a kube config context whose
-  name contains the cluster name. If one exists, the command selects it and
-  does not read `AZURE_RESOURCE_GROUP`, also when that context belongs to a
-  cluster in another resource group. If none exists, the group comes from
-  `AZURE_RESOURCE_GROUP`.
-- With `--resource-group`, the command always fetches the credentials and
-  replaces a kube config entry with the same cluster name. Use the flag to be
-  sure that the context is the cluster of that group.
+```yaml
+azure:
+  location: eastus
+  resource_group: example-rg
+  subscription_id: 00000000-0000-0000-0000-000000000000
+```
+
+- The resource group is `--resource-group`, then `AZURE_RESOURCE_GROUP`, then
+  `azure.resource_group`.
+- The subscription is `AZURE_SUBSCRIPTION_ID`, then `azure.subscription_id`. ops
+  does not change the active subscription of `az`.
+- `k8s.context` is the name of the context that the command writes.
+
+With the `aws` provider the command runs the EKS login and does not read
+`--resource-group`.
 
 ### `registry-login`
 
-Only ECR is supported.
+ECR and Azure Container Registry are supported. For Azure, set `registry.url` to
+`<name>.azurecr.io`; the login uses the Azure CLI (`az`) and the subscription of
+the config.
 
 ```bash
 # Login to the registry derived from the config
@@ -292,17 +299,73 @@ ops render --env staging
 
 # werf only: remove the release of an environment ("werf dismiss")
 ops destroy --env staging
+
+# werf only: show what a deployment would change; builds and pushes the images
+ops plan --env staging
+
+# werf v3 only: build and roll out some images of werf.yaml
+ops deploy --env staging --service api --service worker
 ```
 
-`--app`, `--tag`, `--skip-migrations` and `--app-config` apply to the ecs
-backend only, and `--repo` to the werf backend only. A flag that the active
+`--app`, `--skip-migrations` and `--app-config` apply to the ecs backend only,
+and `--repo` and `--service` to the werf backend only. A flag that the active
 backend does not use stops the command. An empty `--env` value also stops
 `ops deploy`, `ops render` (werf) and `ops destroy`: these commands do not use
 the default environment of the config.
 
 `ops deploy werf --command <command>` stays for the other werf commands
-(`build`, `export`, `plan`, `secrets`). An unknown command now stops with an
+(`build` and `export`; `export` needs `--tag`). An unknown command stops with an
 error.
+
+#### werf backend
+
+```yaml
+project: example           # the namespace is <project>-<env>
+registry:
+  url: example.azurecr.io
+k8s:
+  cluster_name: example    # accepts {env}
+  context: example         # accepts {env}; ops passes it as --kube-context
+werf:
+  version: 3               # stop with another major version of werf
+  repo: "{registry}/{env}" # default "{registry}/{env}/{project}"
+  atomic: true             # roll back a release that fails
+  values_files: [".helm/values/{env}.yaml", ".helm/env-vars.yaml"]
+  secrets_files: [".helm/secrets/{env}.yaml"]
+  env_files:               # written before a build
+    - path: apps/web/.env
+      configmap: web
+```
+
+- `{env}` is the environment of the command. A file that does not exist stops
+  the command, so a wrong `--env` deploys nothing.
+- `werf.values` and `werf.secrets` name directories, and ops passes each file in
+  them. A directory with files for more than one environment stops the command,
+  because werf merges all the files that it gets. ops knows an environment by
+  its file `.helm/secrets/<env>.yaml`; prefer `{env}`, which needs no such file.
+- Without `k8s.context`, werf uses the current context of the machine, and ops
+  prints a warning.
+- `--service` limits the images that werf builds. werf still applies all the
+  resources of the chart, and gives it no image for the other services. The
+  chart must handle that, for example with the image that the cluster runs.
+- `--tag` adds the tag `<image>-<tag>` to each image.
+- An entry of `werf.env_files` has the data of one ConfigMap and replaces the
+  file. It never has the data of a Secret.
+- ops passes `--dev` to werf, so a deployment includes uncommitted changes.
+
+### `restart` and `logs`
+
+`ops logs` also operates on the werf backend, and `ops restart` on the werf
+backend only. `--app` is the name of a Kubernetes Deployment in the namespace
+`<project>-<env>`.
+
+```bash
+ops logs --env stage --app worker --since 30m
+ops restart --env stage --app worker
+ops restart --env stage --all
+```
+
+`ops logs` prints the logs of one pod, which `kubectl` selects.
 
 ### `ecs`
 
@@ -654,6 +717,19 @@ local:
       volumes: ["pgdata:/var/lib/postgresql/data"]
       health_check: ["CMD-SHELL", "pg_isready -U postgres"]
 ```
+
+A repository that has its own Compose file can use it instead:
+
+```yaml
+local:
+  project: example
+  compose_file: compose.yml
+```
+
+`ops local` then runs that file as it is. It needs no `deploy/config.toml`, reads
+no secret, and does not accept `--dev`. Set `local.project` to the project name
+that Compose used before (by default the name of the directory), or Compose
+creates new volumes.
 
 - A unit connects to a dependency by its name, for example the host `postgres`.
 - The image build of a unit gets the `build_args` of the `[global]` and
