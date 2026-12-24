@@ -332,7 +332,8 @@ werf:
       configmap: web
 ```
 
-- A file that does not exist stops the command, so a wrong `--env` deploys nothing.
+- A missing file, or a missing path with `{env}`, stops the command. Use `{env}`
+  in at least one of them: without it, ops cannot detect a wrong `--env`.
 - `werf.values` and `werf.secrets` accept a directory per environment, such as
   `.helm/values/{env}`. A directory without `{env}` stops the command.
 - Without `k8s.context`, werf uses the current context of the machine.

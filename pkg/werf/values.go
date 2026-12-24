@@ -62,8 +62,10 @@ func resolveFiles(files, paths []string, env string) ([]string, error) {
 					"use {env} in the path, or list the files in werf.values_files or werf.secrets_files", path)
 			}
 			if name := stem(file); file != root && name != "" && name != env {
-				if _, err := os.Stat(strings.ReplaceAll(path, "{env}", name)); err == nil {
-					return fmt.Errorf("%s belongs to the environment %q, and not to %q", file, name, env)
+				for _, known := range []string{strings.ReplaceAll(path, "{env}", name), SecretFile(name)} {
+					if _, err := os.Stat(known); err == nil {
+						return fmt.Errorf("%s belongs to the environment %q, and not to %q", file, name, env)
+					}
 				}
 			}
 			if !entry.IsDir() {

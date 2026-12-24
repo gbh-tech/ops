@@ -74,6 +74,7 @@ func TestResolveFilesOfAPath(t *testing.T) {
 		"mixed/stage/app.yaml", "mixed/stage/production.yaml", "mixed/production/app.yaml",
 		"nested/stage/production/app.yaml", "nested/production/app.yaml",
 		"one/common.yaml",
+		"secret/stage/qa.yaml", ".helm/secrets/qa.yaml",
 	)
 
 	for _, tt := range []struct {
@@ -95,6 +96,7 @@ func TestResolveFilesOfAPath(t *testing.T) {
 		{"one", "stage"},
 		{"mixed/{env}", "stage"},
 		{"nested/{env}", "stage"},
+		{"secret/{env}", "stage"},
 		{"flat/{env}.yaml", "typo"},
 		{"dirs/{env}", "typo"},
 	} {
