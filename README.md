@@ -226,9 +226,8 @@ ops env --env staging
 
 ### `kube-config`
 
-The cluster name is `k8s.cluster_name` (it accepts `{env}`), or
-`k8s.cluster_name_prefix` plus the environment. `--env` selects the
-environment; the default is `env` of the config.
+The cluster is `k8s.cluster_name`, or `k8s.cluster_name_prefix` plus the
+environment (`--env`, or `env` of the config).
 
 ```bash
 # Configure kubectl context for AWS EKS
@@ -257,16 +256,12 @@ azure:
   `azure.resource_group`.
 - The subscription is `AZURE_SUBSCRIPTION_ID`, then `azure.subscription_id`. ops
   does not change the active subscription of `az`.
-- `k8s.context` is the name of the context that the command writes.
-
-With the `aws` provider the command runs the EKS login and does not read
-`--resource-group`.
+- The command writes the context `k8s.context`, or the cluster name.
 
 ### `registry-login`
 
-ECR and Azure Container Registry are supported. For Azure, set `registry.url` to
-`<name>.azurecr.io`; the login uses the Azure CLI (`az`) and the subscription of
-the config.
+Supports ECR and Azure Container Registry. For Azure, set `registry.url` to
+`<name>.azurecr.io`.
 
 ```bash
 # Login to the registry derived from the config
@@ -337,35 +332,26 @@ werf:
       configmap: web
 ```
 
-- `{env}` is the environment of the command. A file that does not exist stops
-  the command, so a wrong `--env` deploys nothing.
+- A file that does not exist stops the command, so a wrong `--env` deploys nothing.
 - `werf.values` and `werf.secrets` name directories, and ops passes each file in
-  them. A directory with files for more than one environment stops the command,
-  because werf merges all the files that it gets. ops knows an environment by
-  its file `.helm/secrets/<env>.yaml`; prefer `{env}`, which needs no such file.
-- Without `k8s.context`, werf uses the current context of the machine, and ops
-  prints a warning.
-- `--service` limits the images that werf builds. werf still applies all the
-  resources of the chart, and gives it no image for the other services. The
-  chart must handle that, for example with the image that the cluster runs.
+  them. A directory with files for more than one environment stops the command.
+- Without `k8s.context`, werf uses the current context of the machine.
+- `--service` limits the images, and werf still applies the full chart. The chart
+  must supply an image for the other services, for example the running one.
 - `--tag` adds the tag `<image>-<tag>` to each image.
-- An entry of `werf.env_files` has the data of one ConfigMap and replaces the
-  file. It never has the data of a Secret.
 - ops passes `--dev` to werf, so a deployment includes uncommitted changes.
 
 ### `restart` and `logs`
 
-`ops logs` also operates on the werf backend, and `ops restart` on the werf
-backend only. `--app` is the name of a Kubernetes Deployment in the namespace
-`<project>-<env>`.
+On the werf backend, `--app` is a Kubernetes Deployment in the namespace
+`<project>-<env>`. `ops logs` prints one of its pods. `ops restart` has no ecs
+backend.
 
 ```bash
 ops logs --env stage --app worker --since 30m
 ops restart --env stage --app worker
 ops restart --env stage --all
 ```
-
-`ops logs` prints the logs of one pod, which `kubectl` selects.
 
 ### `ecs`
 
@@ -718,19 +704,6 @@ local:
       health_check: ["CMD-SHELL", "pg_isready -U postgres"]
 ```
 
-A repository that has its own Compose file can use it instead:
-
-```yaml
-local:
-  project: example
-  compose_file: compose.yml
-```
-
-`ops local` then runs that file as it is. It needs no `deploy/config.toml`, reads
-no secret, and does not accept `--dev`. Set `local.project` to the project name
-that Compose used before (by default the name of the directory), or Compose
-creates new volumes.
-
 - A unit connects to a dependency by its name, for example the host `postgres`.
 - The image build of a unit gets the `build_args` of the `[global]` and
   `[local]` sections, as `ops build` does. It does not get the
@@ -752,6 +725,17 @@ creates new volumes.
   the containers by the project name.
 - `ops catalog` lists `local` in the environments of a unit that has the
   section. A workflow that runs a job for each environment must skip it.
+
+#### Existing Compose file
+
+```yaml
+local:
+  project: example           # keep the name in use, or Compose creates new volumes
+  compose_file: compose.yml
+```
+
+`ops local` runs the file as it is. It reads no `deploy/config.toml` and no
+secret, and does not accept `--dev`.
 
 #### `local env`
 

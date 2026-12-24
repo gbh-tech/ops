@@ -88,18 +88,14 @@ Examine each use of these commands in a workflow, a Taskfile, or a script.
   ops. Before, it did nothing and its exit status was 0.
 - `werf dismiss` gets no `--values` and no `--secret-values` argument from ops.
   `werf dismiss` does not have these flags.
-- On the werf backend, a directory in `werf.values` or `werf.secrets` that has
-  files for more than one environment stops the command. Before, werf merged
-  the files of all the environments. Move the files of an environment to
-  `werf.values_files` and `werf.secrets_files` with `{env}`, for example
-  `.helm/values/{env}.yaml`. Compare `ops render` before and after.
-- On the werf backend, the default image repository has the environment of
-  `--env`. Before, it had `env` of the ops config. The first deployment of
-  another environment builds the images again.
+- A directory in `werf.values` or `werf.secrets` that has files for more than
+  one environment stops the command. Before, werf merged them. Use
+  `werf.values_files` and `werf.secrets_files` with `.helm/values/{env}.yaml`.
+- The default image repository of werf follows `--env`, not `env` of the ops
+  config. The first deployment of another environment builds the images again.
 - `ops deploy werf --command secrets` stops. It never was a werf command.
 - `ops kube-config` on Azure always gets the credentials and replaces the kube
-  config entry that has the same name. Before, it selected a context with a
-  similar name.
+  config entry that has the same name.
 - `ops catalog` lists `local` in the environments of an app that has the
   `[local]` section. A workflow that runs a job for each environment of the
   catalog must skip `local`.

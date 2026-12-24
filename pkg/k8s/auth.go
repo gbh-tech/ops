@@ -9,8 +9,8 @@ import (
 	"charm.land/log/v2"
 )
 
-// AKSCluster identifies an AKS cluster. Context is the name of the kube
-// config context to write; az uses the cluster name when it is empty.
+// AKSCluster names an AKS cluster. az writes a context with the cluster name
+// when Context is empty.
 type AKSCluster struct {
 	Name, ResourceGroup, Subscription, Context string
 }

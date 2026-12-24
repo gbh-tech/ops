@@ -34,10 +34,8 @@ selects (see "ops config").
 and --service apply to the werf backend only. A flag that the active backend
 does not use stops the command.
 
-With the werf backend, --tag adds the tag <image>-<tag> to each image, and
---service builds and rolls out only the named images. werf still applies all
-the resources of the chart, so the chart must keep the running image of the
-other services.`,
+With the werf backend, --tag adds the tag <image>-<tag> to each image. --service
+needs a chart that keeps the running image of the other services.`,
 	Example: `  # ECS
   ops deploy --app my-app --env stage --tag v1.2.3
 
@@ -125,7 +123,6 @@ func UseBackend(c *cobra.Command, werfRun func(*config.OpsConfig, *cobra.Command
 	}
 }
 
-// UseBackends connects the top-level ECS commands that also support werf.
 func UseBackends(c *cobra.Command) {
 	switch c.Name() {
 	case "render":
@@ -134,10 +131,6 @@ func UseBackends(c *cobra.Command) {
 		}, []string{"app", "tag", "app-config"})
 	case "logs":
 		c.Short = "Print recent logs of an ECS service or a Kubernetes Deployment"
-		c.Long = `Print the recent logs of an app.
-
-  ecs   reads the CloudWatch logs of the ECS service
-  werf  runs "kubectl logs" for one pod of the Deployment that --app names`
 		UseBackend(c, werfLogs, []string{"app-config"})
 	}
 }

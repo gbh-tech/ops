@@ -11,9 +11,8 @@ import (
 	"charm.land/log/v2"
 )
 
-// AKSLogin fetches the credentials of a cluster into the kube config. It
-// always fetches them: a context with a similar name can be another cluster.
-// The environment variables come before the config, as in earlier versions.
+// AKSLogin always fetches the credentials: a context with a similar name can
+// be another cluster.
 func AKSLogin(cfg config.AzureConfig, clusterName, resourceGroup, context string) {
 	utils.CheckBinary("az")
 	k8s.UpdateConfigForAKS(k8s.AKSCluster{
@@ -24,8 +23,7 @@ func AKSLogin(cfg config.AzureConfig, clusterName, resourceGroup, context string
 	})
 }
 
-// Subscription returns the subscription of the project. It stops the command
-// when none is set, because az would use its active one.
+// Subscription is required, because az would use its active one.
 func Subscription(cfg config.AzureConfig) string {
 	id := cmp.Or(os.Getenv("AZURE_SUBSCRIPTION_ID"), cfg.SubscriptionID)
 	if id == "" {

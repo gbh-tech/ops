@@ -159,8 +159,7 @@ Without a command the container runs the command of the unit.`,
 	},
 }
 
-// runRepoCompose runs a verb with local.compose_file. It returns false when
-// the config does not set that key.
+// runRepoCompose returns false when the config sets no local.compose_file.
 func runRepoCompose(dev bool, verb []string) bool {
 	cfg := config.LoadConfig()
 	if cfg.Local.ComposeFile == "" {

@@ -10,14 +10,10 @@ import (
 	"github.com/spf13/cobra"
 )
 
-// RestartCommand is "ops restart".
 var RestartCommand = &cobra.Command{
 	Use:   "restart",
 	Short: "Restart the pods of a Deployment without a new release (werf backend only)",
-	Long: `Run "kubectl rollout restart" in the namespace <project>-<env>.
-
---app names one Kubernetes Deployment. --all restarts all the Deployments of
-the namespace. One of the two is required.`,
+	Long:  `Run "kubectl rollout restart" in the namespace <project>-<env>. Use --app or --all.`,
 	Example: `  ops restart --env stage --app worker
   ops restart --env stage --all`,
 	Args: cobra.NoArgs,
@@ -40,7 +36,6 @@ func checkRestartTarget(app string, all bool) error {
 	return nil
 }
 
-// werfLogs is "ops logs" on the werf backend.
 func werfLogs(cfg *config.OpsConfig, cmd *cobra.Command) {
 	app, _ := cmd.Flags().GetString("app")
 	if app == "" {

@@ -12,8 +12,6 @@ import (
 	"charm.land/log/v2"
 )
 
-// valuesArgs returns the --values and --secret-values arguments of an
-// environment.
 func valuesArgs(cfg config.WerfConfig, env string) ([]string, error) {
 	args := []string{}
 	for _, group := range []struct {
@@ -34,9 +32,7 @@ func valuesArgs(cfg config.WerfConfig, env string) ([]string, error) {
 	return args, nil
 }
 
-// resolveFiles replaces {env} in files and paths, and lists the files of each
-// path. A missing file, or a missing path that has {env}, is an error: the
-// environment does not exist.
+// resolveFiles stops on a missing {env} path: the environment does not exist.
 func resolveFiles(files, paths []string, env string) ([]string, error) {
 	out := []string{}
 	for _, file := range files {
@@ -75,11 +71,11 @@ func resolveFiles(files, paths []string, env string) ([]string, error) {
 	return out, nil
 }
 
-// checkOneEnv returns an error when a directory has files of an environment
-// other than env. werf merges all the files that it gets, so such a file
-// changes the release of env. A file belongs to an environment when
-// .helm/secrets has a file with its name. A directory that has <env>.yaml has
-// one file for each environment, so any other file there is also an error.
+// checkOneEnv stops on a directory with files of another environment, because
+// werf would merge them into the release of env.
+// shortcut: it knows an environment by its file in .helm/secrets or by
+// <env>.yaml in the directory; list the environments in the config if a
+// repository needs more.
 func checkOneEnv(dir string, files []string, env string) error {
 	perEnv := false
 	for _, file := range files {
@@ -105,7 +101,6 @@ func stem(file string) string {
 	return strings.TrimSuffix(filepath.Base(file), filepath.Ext(file))
 }
 
-// SecretFile returns the secret values file of an environment.
 func SecretFile(env string) string {
 	return filepath.Join(secretsDir, env+".yaml")
 }

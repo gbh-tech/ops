@@ -80,14 +80,11 @@ changesets / commitlint tooling).
 
 ### Cloud / platform packages (`pkg/`)
 - `pkg/aws` — ECR login, EKS kubeconfig fetch (shells out to `aws`).
-- `pkg/azure` — ACR login and AKS kubeconfig fetch (shells out to `az`, always
-  with the subscription of the project).
+- `pkg/azure` — ACR login, AKS kubeconfig fetch (shells out to `az`).
 - `pkg/k8s` — kubeconfig assembly and auth helpers; consumed by `cmd/kube`.
-- `pkg/werf` — builds Werf CLI invocations. `Args` is pure except for the file
-  checks, and gives each command only the flags that werf v2 and v3 accept.
-  `values.go` resolves `{env}` and stops on a directory that has files for more
-  than one environment. `envfile.go` writes `werf.env_files` from the
-  ConfigMaps of the rendered chart, never from a Secret.
+- `pkg/werf` — builds Werf CLI invocations. `values.go` selects the files of the
+  environment. `envfile.go` writes `werf.env_files`, from ConfigMaps and never
+  from a Secret.
 - `pkg/github` — go-github client (used by `git tag-cleaner`).
 - `pkg/drift` — read-only comparison of an environment with a manifest of
   image tags, behind `ops drift`. `Targets` resolves catalog units of kind

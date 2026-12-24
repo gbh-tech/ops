@@ -10,7 +10,6 @@ import (
 	"ops/pkg/config"
 )
 
-// chart creates the files in a new directory and makes it the working one.
 func chart(t *testing.T, files ...string) {
 	t.Helper()
 	t.Chdir(t.TempDir())

@@ -26,7 +26,6 @@ func installedMajor() (int, error) {
 	return parseMajor(string(out))
 }
 
-// checkVersion compares the installed werf with werf.version of the config.
 func checkVersion(cfg config.WerfConfig, selectsServices bool) error {
 	if cfg.Version == 0 && !selectsServices {
 		return nil

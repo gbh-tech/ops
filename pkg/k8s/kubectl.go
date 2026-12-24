@@ -8,8 +8,7 @@ import (
 	"charm.land/log/v2"
 )
 
-// Target is the namespace of an environment. With an empty Context, kubectl
-// uses the current one.
+// Target uses the current context when Context is empty.
 type Target struct {
 	Context, Namespace string
 }
@@ -31,12 +30,11 @@ func RestartArgs(t Target, name string) []string {
 	return args
 }
 
-// LogsArgs prints the logs of one pod of a Deployment. kubectl selects the pod.
+// LogsArgs reads one pod of the Deployment, which kubectl selects.
 func LogsArgs(t Target, name string, since time.Duration) []string {
 	return t.args("logs", "deployment/"+name, "--all-containers", "--since", since.String())
 }
 
-// Kubectl runs kubectl with the terminal of the caller.
 func Kubectl(args []string) error {
 	log.Info("Kubectl command", "cmd", append([]string{"kubectl"}, args...))
 	cmd := exec.Command("kubectl", args...)

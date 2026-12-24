@@ -11,7 +11,6 @@ import (
 	"charm.land/log/v2"
 )
 
-// ACRLogin logs Docker in to an Azure Container Registry.
 func ACRLogin(url, subscription string) {
 	utils.CheckBinary("az")
 	args, err := acrLoginArgs(url, subscription)

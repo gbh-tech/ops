@@ -13,22 +13,19 @@ import (
 	"charm.land/log/v2"
 )
 
-// Options are the inputs of one werf command.
 type Options struct {
 	Command string
 	Env     string
 	Repo    string
-	// Context is the kube config context. When empty, werf uses the current one.
+	// Context is empty to use the current one.
 	Context string
-	// Services are the images to build and roll out. When empty, werf uses all.
+	// Services is empty to use all the images.
 	Services []string
-	// Tag is an additional tag: <image>-<Tag>. For "export" it is the full
-	// destination that werf needs.
+	// Tag adds the tag <image>-<Tag>. For "export" it is the full destination.
 	Tag string
 }
 
-// Args returns the argument list of a werf command, without "werf". Each
-// command gets only the flags that it accepts in werf v2 and v3.
+// Args gives each command only the flags that werf v2 and v3 accept.
 func Args(cfg config.WerfConfig, o Options) ([]string, error) {
 	if !slices.Contains(Commands, o.Command) {
 		return nil, fmt.Errorf("unknown werf command %q; supported: %v", o.Command, Commands)
@@ -76,7 +73,6 @@ func Args(cfg config.WerfConfig, o Options) ([]string, error) {
 	return args, nil
 }
 
-// Run runs a werf command with the terminal of the caller.
 func Run(cfg config.WerfConfig, o Options) error {
 	args, err := Args(cfg, o)
 	if err != nil {
@@ -105,8 +101,7 @@ func execWerf(args []string) error {
 	return nil
 }
 
-// output runs a werf command and returns its stdout. It does not print
-// stdout, which can have secret values.
+// output does not print stdout, which can have secret values.
 func output(args ...string) ([]byte, error) {
 	var stdout, stderr bytes.Buffer
 	cmd := exec.Command("werf", args...)

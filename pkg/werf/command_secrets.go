@@ -7,7 +7,6 @@ import (
 	"charm.land/log/v2"
 )
 
-// CommandSecretsOptions bundles the inputs for CommandWithSecrets.
 type CommandSecretsOptions struct {
 	Command  string
 	FilePath string

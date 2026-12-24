@@ -16,9 +16,7 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// writeEnvFiles renders the chart of env and writes each file of
-// werf.env_files. It replaces an existing file, so no value of another
-// environment stays in it.
+// writeEnvFiles replaces each file, so no value of another environment stays.
 func writeEnvFiles(cfg config.WerfConfig, env string) error {
 	args, err := Args(cfg, Options{Command: "render", Env: env})
 	if err != nil {

@@ -2,8 +2,7 @@ package config
 
 import "strings"
 
-// WerfConfig is the werf: section of the ops config. The paths and Repo
-// accept the {env} placeholder.
+// WerfConfig accepts {env} in the paths, the files and Repo.
 type WerfConfig struct {
 	Services     []string `mapstructure:"services"`
 	ValuesPaths  []string `mapstructure:"values"`
@@ -11,15 +10,11 @@ type WerfConfig struct {
 	SecretsPaths []string `mapstructure:"secrets"`
 	SecretsFiles []string `mapstructure:"secrets_files"`
 
-	// Version is the major version of werf that the repository needs. With 0
-	// ops accepts any version.
+	// Version is the major version of werf. 0 accepts any.
 	Version int `mapstructure:"version"`
-	// Repo is the template of the image repository. It accepts {registry},
-	// {env} and {project}.
-	Repo string `mapstructure:"repo"`
-	// Atomic makes "werf converge" roll back a release that fails.
-	Atomic bool `mapstructure:"atomic"`
-	// EnvFiles are written before each command that builds images.
+	// Repo also accepts {registry} and {project}.
+	Repo     string        `mapstructure:"repo"`
+	Atomic   bool          `mapstructure:"atomic"`
 	EnvFiles []WerfEnvFile `mapstructure:"env_files"`
 }
 
@@ -31,8 +26,7 @@ type WerfEnvFile struct {
 
 const defaultWerfRepo = "{registry}/{env}/{project}"
 
-// WerfRepo returns the image repository of an environment, or "" when the
-// config has no registry URL.
+// WerfRepo returns "" when the config has no registry URL.
 func (c *OpsConfig) WerfRepo(env string) string {
 	registry := c.RegistryURL()
 	if registry == "" {

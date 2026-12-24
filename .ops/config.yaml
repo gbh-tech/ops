@@ -31,11 +31,6 @@ k8s:
   # It's a prefix because Ops assumes the suffix is the environment name,
   # e.g. `gbh-stage` for the stage environment.
   cluster_name_prefix: "gbh-"
-  # Full cluster name, instead of the prefix. Accepts {env}.
-  # cluster_name: "gbh-shared"
-  # Kube config context of the werf deployments. Accepts {env}. Without it,
-  # ops uses the current context of the machine.
-  # context: "gbh-{env}"
 
 # AWS provider block. Its presence makes "aws" the active cloud provider
 # (and the registry is implicitly ECR). All cross-cutting AWS values like
@@ -63,28 +58,9 @@ werf:
   services: ["api", "web"]
 
   # Files passed to Werf with `--values` and `--secret-values`, in this order.
-  # {env} is the environment of the command. A missing file stops the command.
+  # The README has the other keys.
   values_files: [".helm/values/{env}.yaml", ".helm/custom-env-vars.yaml"]
   secrets_files: [".helm/secrets/{env}.yaml"]
-
-  # Directories: ops passes each file in them. A directory with one file for
-  # each environment stops the command; use {env} above for those.
-  # values: [".helm/shared-values"]
-  # secrets: [".helm/shared-secrets"]
-
-  # Major version of werf that the repository needs.
-  # version: 3
-
-  # Image repository. Accepts {registry}, {env} and {project}.
-  # repo: "{registry}/{env}/{project}"
-
-  # Roll back a release that fails ("werf converge --atomic").
-  # atomic: true
-
-  # Dotenv files to write before a build, from a ConfigMap of the chart.
-  # env_files:
-  #   - path: apps/web/.env
-  #     configmap: web
 
 # Only required when the active deployment provider is ecs.
 # Per-app deployment config lives in deploy/config.toml (mono-repo: apps/{app}/deploy/config.toml).
