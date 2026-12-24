@@ -33,6 +33,19 @@ func TestCheckRestartTarget(t *testing.T) {
 	}
 }
 
+func TestCheckServices(t *testing.T) {
+	t.Parallel()
+
+	for _, services := range [][]string{nil, {""}, {" "}, {"api", ""}} {
+		if checkServices(true, services) == nil {
+			t.Errorf("--service %q must be an error", services)
+		}
+	}
+	if checkServices(false, nil) != nil || checkServices(true, []string{"api"}) != nil {
+		t.Error("no --service, or a named one, must pass")
+	}
+}
+
 func TestCheckEnv(t *testing.T) {
 	t.Parallel()
 

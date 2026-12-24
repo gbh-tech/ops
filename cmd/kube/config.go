@@ -33,7 +33,7 @@ var ConfigCommand = &cobra.Command{
 
 		switch config.CloudProvider() {
 		case "aws":
-			aws.EKSLogin(opts.ClusterName, config.AWS.Region)
+			aws.EKSLogin(opts.ClusterName, config.AWS.Region, config.K8s.ContextFor(opts.Env))
 		case "azure":
 			azure.AKSLogin(config.Azure, opts.ClusterName, opts.ResourceGroup, config.K8s.ContextFor(opts.Env))
 		default:

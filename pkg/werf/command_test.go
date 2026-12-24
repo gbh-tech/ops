@@ -67,28 +67,36 @@ func TestArgs(t *testing.T) {
 	}
 }
 
-func TestResolveFilesOfADirectory(t *testing.T) {
+func TestResolveFilesOfAPath(t *testing.T) {
 	chart(t,
-		".helm/secrets/production.yaml", ".helm/secrets/stage.yaml",
-		"envs/production.yaml", "envs/stage.yaml",
-		"mixed/stage.yaml", "mixed/other.yaml",
-		"shared/a.yaml", "shared/b.yaml",
+		"flat/stage.yaml", "flat/production.yaml",
+		"dirs/stage/app.yaml", "dirs/stage/.keep", "dirs/production/app.yaml",
+		"mixed/stage/app.yaml", "mixed/stage/production.yaml", "mixed/production/app.yaml",
+		"nested/stage/production/app.yaml", "nested/production/app.yaml",
+		"one/common.yaml",
 	)
 
-	got, err := resolveFiles(nil, []string{"shared"}, "production")
-	if want := []string{"shared/a.yaml", "shared/b.yaml"}; err != nil || !slices.Equal(got, want) {
-		t.Errorf("shared = %v (%v), want %v", got, err, want)
+	for _, tt := range []struct {
+		path string
+		want []string
+	}{
+		{"flat/{env}.yaml", []string{"flat/stage.yaml"}},
+		{"dirs/{env}", []string{"dirs/stage/.keep", "dirs/stage/app.yaml"}},
+		{"one/common.yaml", []string{"one/common.yaml"}},
+		{"absent", []string{}},
+	} {
+		if got, err := resolveFiles(nil, []string{tt.path}, "stage"); err != nil || !slices.Equal(got, tt.want) {
+			t.Errorf("%s = %v (%v), want %v", tt.path, got, err, tt.want)
+		}
 	}
-	got, err = resolveFiles(nil, []string{"envs/{env}.yaml"}, "production")
-	if want := []string{"envs/production.yaml"}; err != nil || !slices.Equal(got, want) {
-		t.Errorf("envs = %v (%v), want %v", got, err, want)
-	}
-
 	for _, tt := range []struct{ path, env string }{
-		{"envs", "production"},
-		{"envs", "typo"},
-		{"mixed", "stage"},
-		{"envs/{env}.yaml", "typo"},
+		{"flat", "stage"},
+		{"dirs", "stage"},
+		{"one", "stage"},
+		{"mixed/{env}", "stage"},
+		{"nested/{env}", "stage"},
+		{"flat/{env}.yaml", "typo"},
+		{"dirs/{env}", "typo"},
 	} {
 		if got, err := resolveFiles(nil, []string{tt.path}, tt.env); err == nil {
 			t.Errorf("%s for %s = %v, want an error", tt.path, tt.env, got)

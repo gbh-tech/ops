@@ -1,8 +1,11 @@
 package deploy
 
 import (
+	"errors"
 	"ops/pkg/config"
 	"ops/pkg/werf"
+	"slices"
+	"strings"
 
 	"charm.land/log/v2"
 	"github.com/spf13/cobra"
@@ -81,7 +84,20 @@ func werfOptions(cmd *cobra.Command) werf.Options {
 	repo, _ := cmd.Flags().GetString("repo")
 	tag, _ := cmd.Flags().GetString("tag")
 	services, _ := cmd.Flags().GetStringSlice("service")
+	if err := checkServices(cmd.Flags().Changed("service"), services); err != nil {
+		log.Fatal(err.Error())
+	}
 	return werf.Options{Env: env, Repo: repo, Tag: tag, Services: services}
+}
+
+// checkServices stops on an empty --service, for example from an unset
+// variable in a script: werf would deploy all the services.
+func checkServices(set bool, services []string) error {
+	blank := func(s string) bool { return strings.TrimSpace(s) == "" }
+	if set && (len(services) == 0 || slices.ContainsFunc(services, blank)) {
+		return errors.New("--service must name an image; its value is empty")
+	}
+	return nil
 }
 
 func addWerfFlags(cmd *cobra.Command) {

@@ -8,7 +8,7 @@ import (
 func TestAcrLoginArgs(t *testing.T) {
 	t.Parallel()
 
-	want := []string{"acr", "login", "--name", "example", "--subscription", "sub"}
+	want := []string{"acr", "login", "--name", "example.azurecr.io", "--subscription", "sub"}
 	for _, url := range []string{"example.azurecr.io", "https://example.azurecr.io/stage"} {
 		if got, err := acrLoginArgs(url, "sub"); err != nil || !slices.Equal(got, want) {
 			t.Errorf("acrLoginArgs(%q) = %v, %v, want %v", url, got, err, want)

@@ -1,6 +1,9 @@
 package config
 
-import "strings"
+import (
+	"cmp"
+	"strings"
+)
 
 // WerfConfig accepts {env} in the paths, the files and Repo.
 type WerfConfig struct {
@@ -26,15 +29,13 @@ type WerfEnvFile struct {
 
 const defaultWerfRepo = "{registry}/{env}/{project}"
 
-// WerfRepo returns "" when the config has no registry URL.
+// WerfRepo returns "" when the template needs a registry URL and
+// the config has none.
 func (c *OpsConfig) WerfRepo(env string) string {
 	registry := c.RegistryURL()
-	if registry == "" {
+	repo := cmp.Or(c.Werf.Repo, defaultWerfRepo)
+	if registry == "" && strings.Contains(repo, "{registry}") {
 		return ""
-	}
-	repo := c.Werf.Repo
-	if repo == "" {
-		repo = defaultWerfRepo
 	}
 	return strings.NewReplacer("{registry}", registry, "{env}", env, "{project}", c.Project).Replace(repo)
 }

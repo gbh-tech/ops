@@ -13,6 +13,10 @@ func TestWerfRepoUsesTheEnvironmentOfTheCommand(t *testing.T) {
 	if got := cfg.WerfRepo("production"); got != "r.example.com/production" {
 		t.Errorf("repo = %q", got)
 	}
+	cfg = OpsConfig{Werf: WerfConfig{Repo: "r.example.com/{env}"}}
+	if got := cfg.WerfRepo("production"); got != "r.example.com/production" {
+		t.Errorf("repo without {registry} = %q", got)
+	}
 	if got := (&OpsConfig{Project: "app"}).WerfRepo("production"); got != "" {
 		t.Errorf("repo without a registry = %q, want empty", got)
 	}
@@ -35,11 +39,19 @@ func TestClusterFor(t *testing.T) {
 	}
 }
 
-func TestWerfIsInferredFromFilesOnly(t *testing.T) {
+func TestWerfIsInferredFromEachKey(t *testing.T) {
 	t.Parallel()
 
-	cfg := &OpsConfig{Werf: WerfConfig{ValuesFiles: []string{"a.yaml"}}}
-	if got := definedDeploymentBlocks(cfg); len(got) != 1 || got[0] != "werf" {
-		t.Errorf("deployment blocks = %v, want [werf]", got)
+	for _, werf := range []WerfConfig{
+		{ValuesFiles: []string{"a.yaml"}},
+		{SecretsFiles: []string{"a.yaml"}},
+		{Version: 3},
+		{Repo: "r"},
+		{Atomic: true},
+		{EnvFiles: []WerfEnvFile{{Path: ".env"}}},
+	} {
+		if got := definedDeploymentBlocks(&OpsConfig{Werf: werf}); len(got) != 1 || got[0] != "werf" {
+			t.Errorf("%+v: deployment blocks = %v, want [werf]", werf, got)
+		}
 	}
 }

@@ -32,7 +32,9 @@ func valuesArgs(cfg config.WerfConfig, env string) ([]string, error) {
 	return args, nil
 }
 
-// resolveFiles stops on a missing {env} path: the environment does not exist.
+// resolveFiles stops on a missing {env} path, because the environment does not
+// exist, and on files that can belong to another environment, because werf
+// would merge them into the release.
 func resolveFiles(files, paths []string, env string) ([]string, error) {
 	out := []string{}
 	for _, file := range files {
@@ -51,50 +53,29 @@ func resolveFiles(files, paths []string, env string) ([]string, error) {
 			log.Info("Could not find values files here!", "path", root)
 			continue
 		}
-		found := []string{}
 		err := filepath.WalkDir(root, func(file string, entry fs.DirEntry, err error) error {
-			if err == nil && !entry.IsDir() {
-				found = append(found, file)
+			if err != nil {
+				return err
 			}
-			return err
+			if entry.IsDir() && root == path {
+				return fmt.Errorf("%s is a directory without {env}: ops cannot know the environment of its files; "+
+					"use {env} in the path, or list the files in werf.values_files or werf.secrets_files", path)
+			}
+			if name := stem(file); file != root && name != "" && name != env {
+				if _, err := os.Stat(strings.ReplaceAll(path, "{env}", name)); err == nil {
+					return fmt.Errorf("%s belongs to the environment %q, and not to %q", file, name, env)
+				}
+			}
+			if !entry.IsDir() {
+				out = append(out, file)
+			}
+			return nil
 		})
 		if err != nil {
 			return nil, err
 		}
-		if root == path {
-			if err := checkOneEnv(path, found, env); err != nil {
-				return nil, err
-			}
-		}
-		out = append(out, found...)
 	}
 	return out, nil
-}
-
-// checkOneEnv stops on a directory with files of another environment, because
-// werf would merge them into the release of env.
-// shortcut: it knows an environment by its file in .helm/secrets or by
-// <env>.yaml in the directory; list the environments in the config if a
-// repository needs more.
-func checkOneEnv(dir string, files []string, env string) error {
-	perEnv := false
-	for _, file := range files {
-		perEnv = perEnv || stem(file) == env
-	}
-	for _, file := range files {
-		if stem(file) != env && (perEnv || isEnv(stem(file))) {
-			return fmt.Errorf(
-				"%s has files for more than one environment (%s); write %s/{env}.yaml in the ops config",
-				dir, file, strings.TrimSuffix(dir, "/"),
-			)
-		}
-	}
-	return nil
-}
-
-func isEnv(name string) bool {
-	_, err := os.Stat(SecretFile(name))
-	return err == nil
 }
 
 func stem(file string) string {

@@ -28,11 +28,11 @@ func ACRLogin(url, subscription string) {
 
 func acrLoginArgs(url, subscription string) ([]string, error) {
 	host, _, _ := strings.Cut(strings.TrimPrefix(url, "https://"), "/")
-	name, ok := strings.CutSuffix(host, ".azurecr.io")
-	if !ok || name == "" {
+	if !strings.HasSuffix(host, ".azurecr.io") || strings.HasPrefix(host, ".") {
 		return nil, errors.New("the registry URL must be <name>.azurecr.io; check registry.url in the ops config")
 	}
-	args := []string{"acr", "login", "--name", name}
+	// az removes the suffix, and the domain name label that some hosts have.
+	args := []string{"acr", "login", "--name", host}
 	if subscription != "" {
 		args = append(args, "--subscription", subscription)
 	}

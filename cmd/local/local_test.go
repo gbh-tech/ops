@@ -24,6 +24,16 @@ func TestFileArgs(t *testing.T) {
 	}
 }
 
+func TestRepoComposeArgs(t *testing.T) {
+	t.Parallel()
+
+	got := repoComposeArgs("example", "docker/compose.yml", "up")
+	want := []string{"compose", "--project-name", "example", "--file", "docker/compose.yml", "up"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("repoComposeArgs = %v, want %v", got, want)
+	}
+}
+
 func TestProjectArgs(t *testing.T) {
 	t.Parallel()
 

@@ -88,9 +88,12 @@ Examine each use of these commands in a workflow, a Taskfile, or a script.
   ops. Before, it did nothing and its exit status was 0.
 - `werf dismiss` gets no `--values` and no `--secret-values` argument from ops.
   `werf dismiss` does not have these flags.
-- A directory in `werf.values` or `werf.secrets` that has files for more than
-  one environment stops the command. Before, werf merged them. Use
-  `werf.values_files` and `werf.secrets_files` with `.helm/values/{env}.yaml`.
+- A directory without `{env}` in `werf.values` or `werf.secrets` stops the
+  command. Before, werf merged the files of all the environments. Use
+  `.helm/values/{env}.yaml`, and list each shared file in `werf.values_files`.
+- A repository with an `ecs:` section and any `werf:` key must set `deployment:`.
+  Before, some werf keys did not count.
+- `ops kube-config` on AWS always gets the credentials when `k8s.context` is set.
 - The default image repository of werf follows `--env`, not `env` of the ops
   config. The first deployment of another environment builds the images again.
 - `ops deploy werf --command secrets` stops. It never was a werf command.

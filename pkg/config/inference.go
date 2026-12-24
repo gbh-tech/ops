@@ -110,7 +110,8 @@ func definedDeploymentBlocks(c *OpsConfig) []string {
 	}
 	werfConfigured := len(c.Werf.Services) > 0 ||
 		len(c.Werf.ValuesPaths) > 0 || len(c.Werf.SecretsPaths) > 0 ||
-		len(c.Werf.ValuesFiles) > 0 || len(c.Werf.SecretsFiles) > 0
+		len(c.Werf.ValuesFiles) > 0 || len(c.Werf.SecretsFiles) > 0 ||
+		c.Werf.Version != 0 || c.Werf.Repo != "" || c.Werf.Atomic || len(c.Werf.EnvFiles) > 0
 	if werfConfigured {
 		out = append(out, "werf")
 	}

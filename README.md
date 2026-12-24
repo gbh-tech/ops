@@ -333,8 +333,8 @@ werf:
 ```
 
 - A file that does not exist stops the command, so a wrong `--env` deploys nothing.
-- `werf.values` and `werf.secrets` name directories, and ops passes each file in
-  them. A directory with files for more than one environment stops the command.
+- `werf.values` and `werf.secrets` accept a directory per environment, such as
+  `.helm/values/{env}`. A directory without `{env}` stops the command.
 - Without `k8s.context`, werf uses the current context of the machine.
 - `--service` limits the images, and werf still applies the full chart. The chart
   must supply an image for the other services, for example the running one.

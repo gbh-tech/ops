@@ -168,12 +168,14 @@ func runRepoCompose(dev bool, verb []string) bool {
 	if dev {
 		log.Fatal("--dev needs the units of ops; local.compose_file has its own mounts and commands")
 	}
-	root, err := os.Getwd()
-	if err != nil {
-		log.Fatal("Failed to read the working directory", "err", err)
-	}
-	runCompose(fileArgs(projectName(cfg), root, filepath.Join(root, cfg.Local.ComposeFile), verb...), nil)
+	runCompose(repoComposeArgs(projectName(cfg), cfg.Local.ComposeFile, verb...), nil)
 	return true
+}
+
+// repoComposeArgs sets no --project-directory, so the relative paths in the
+// file resolve from its own directory.
+func repoComposeArgs(project, file string, verb ...string) []string {
+	return append([]string{"compose", "--project-name", project, "--file", file}, verb...)
 }
 
 // session is the rendered local environment of one command.

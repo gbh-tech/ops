@@ -59,7 +59,7 @@ werf:
 
   # Files passed to Werf with `--values` and `--secret-values`, in this order.
   # The README has the other keys.
-  values_files: [".helm/values/{env}.yaml", ".helm/custom-env-vars.yaml"]
+  values_files: [".helm/values/{env}.yaml", ".helm/extra-values/{env}.yaml", ".helm/custom-env-vars.yaml"]
   secrets_files: [".helm/secrets/{env}.yaml"]
 
 # Only required when the active deployment provider is ecs.
