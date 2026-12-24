@@ -122,6 +122,7 @@ account, the ARNs and the registry URL of that environment.`,
 			rows = append(rows,
 				[]string{"azure.location", cfg.Azure.Location},
 				[]string{"azure.resource_group", cfg.Azure.ResourceGroup},
+				[]string{"azure.subscription_id", utils.OrDash(cfg.Azure.SubscriptionID)},
 			)
 		}
 
@@ -137,6 +138,8 @@ account, the ARNs and the registry URL of that environment.`,
 		case "werf":
 			rows = append(rows,
 				[]string{"werf.services", utils.JoinOrDash(cfg.Werf.Services)},
+				[]string{"werf.repo", utils.OrDash(cfg.WerfRepo(env))},
+				[]string{"k8s.context", utils.OrDash(cfg.K8s.ContextFor(env))},
 			)
 		}
 

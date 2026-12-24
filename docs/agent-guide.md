@@ -34,6 +34,8 @@ so a new key needs an ops version that has it. See the
   declares the flag; there is no global `--env`.
 - `--app` (`-a`) names the app on the ecs backend. It is mandatory in a
   mono-repo. `ops deploy` and `ops render` stop on `--app` on the werf backend.
+  `ops logs` and `ops restart` take the name of a Kubernetes Deployment there.
+- `--service` (`-s`) names an image of `werf.yaml` on the werf backend.
 - `--app-config` (`-g`) selects another config file of the app, for example
   for a worker.
 
@@ -50,7 +52,7 @@ Use these commands to inspect a repository or an environment.
 | Print the variables of an app | `ops vars --app <app> --env <env>` |
 | Print the secret references of an app (ecs) | `ops secrets list --app <app> --env <env>` |
 | Show the service of an app (ecs) | `ops status --app <app> --env <env>` |
-| Print the logs of an app (ecs) | `ops logs --app <app> --env <env>` |
+| Print the logs of an app or a Deployment | `ops logs --app <app> --env <env>` |
 | Compare an environment with a manifest (ecs) | `ops drift --env <env> --manifest <file>` |
 | Show the local environment | `ops local status`, `ops local logs` |
 | Show the review apps | `ops reviewapp list`, `ops reviewapp status --pr <number>` |
@@ -72,6 +74,9 @@ this table does not list it.
 | ---- | ------- |
 | Deploy an app (ecs) | `ops deploy --app <app> --env <env>` |
 | Run `werf converge` (werf) | `ops deploy --env <env>` |
+| Deploy some images (werf v3) | `ops deploy --env <env> --service <image>` |
+| Compare the chart with the cluster (werf). It pushes images | `ops plan --env <env>` |
+| Restart the pods of a Deployment (werf) | `ops restart --env <env> --app <deployment>` |
 | Remove the release of an environment (werf) | `ops destroy --env <env>` |
 | Go back to the previous task definition (ecs) | `ops rollback` |
 | Run the database migration (ecs) | `ops db-migrate` |

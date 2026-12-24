@@ -1,28 +1,33 @@
 package azure
 
 import (
+	"cmp"
+	"os"
+
+	"ops/pkg/config"
 	"ops/pkg/k8s"
 	"ops/pkg/utils"
+
+	"charm.land/log/v2"
 )
 
-func AKSLogin(clusterName string, resourceGroup string) {
+// AKSLogin always fetches the credentials: a context with a similar name can
+// be another cluster.
+func AKSLogin(cfg config.AzureConfig, clusterName, resourceGroup, context string) {
 	utils.CheckBinary("az")
+	k8s.UpdateConfigForAKS(k8s.AKSCluster{
+		Name:          clusterName,
+		ResourceGroup: cmp.Or(resourceGroup, os.Getenv("AZURE_RESOURCE_GROUP"), cfg.ResourceGroup),
+		Subscription:  Subscription(cfg),
+		Context:       context,
+	})
+}
 
-	utils.GetEnvironment("AZURE_SUBSCRIPTION_ID")
-
-	// An explicit resource group always fetches the credentials. The check
-	// of the existing contexts matches by cluster name only, so a context of
-	// a cluster with the same name in another group would stay active.
-	if resourceGroup != "" {
-		k8s.UpdateConfigForAKS(clusterName, resourceGroup, true)
-		return
+// Subscription is required, because az would use its active one.
+func Subscription(cfg config.AzureConfig) string {
+	id := cmp.Or(os.Getenv("AZURE_SUBSCRIPTION_ID"), cfg.SubscriptionID)
+	if id == "" {
+		log.Fatal("Set azure.subscription_id in the ops config, or AZURE_SUBSCRIPTION_ID")
 	}
-
-	if k8s.CredentialsRequired(clusterName) {
-		k8s.UpdateConfigForAKS(
-			clusterName,
-			utils.GetEnvironment("AZURE_RESOURCE_GROUP"),
-			false,
-		)
-	}
+	return id
 }

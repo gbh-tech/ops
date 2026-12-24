@@ -7,22 +7,24 @@ import (
 	"strings"
 )
 
-func EKSLogin(clusterName string, awsRegion string) {
-	if k8s.CredentialsRequired(clusterName) {
-		updateConfigForEKS(awsRegion, clusterName)
+// EKSLogin always fetches the credentials when context is set, to create the
+// context with that name.
+func EKSLogin(clusterName, awsRegion, context string) {
+	if context != "" || k8s.CredentialsRequired(clusterName) {
+		updateConfigForEKS(awsRegion, clusterName, context)
 	}
 }
 
-func updateConfigForEKS(awsRegion string, clusterName string) {
-	cmd := exec.Command(
-		"aws",
-		"eks",
-		"update-kubeconfig",
-		"--region",
-		awsRegion,
-		"--name",
-		clusterName,
-	)
+func eksArgs(awsRegion, clusterName, context string) []string {
+	args := []string{"eks", "update-kubeconfig", "--region", awsRegion, "--name", clusterName}
+	if context != "" {
+		args = append(args, "--alias", context)
+	}
+	return args
+}
+
+func updateConfigForEKS(awsRegion, clusterName, context string) {
+	cmd := exec.Command("aws", eksArgs(awsRegion, clusterName, context)...)
 
 	log.Info(
 		"Executing command:",

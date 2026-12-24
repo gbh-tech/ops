@@ -2,6 +2,7 @@ package registry
 
 import (
 	"ops/pkg/aws"
+	"ops/pkg/azure"
 	"ops/pkg/config"
 
 	"charm.land/log/v2"
@@ -54,7 +55,11 @@ var LoginCommand = &cobra.Command{
 
 			aws.ECRLogin(url, config.AWS.Region)
 		case "acr":
-			log.Fatal("Azure Container Registry is not supported by Ops.")
+			url := opts.URL
+			if url == "" {
+				url = registryURL
+			}
+			azure.ACRLogin(url, azure.Subscription(config.Azure))
 		case "gar":
 			log.Fatal("Google Artifact Registry is not supported by Ops.")
 		default:
