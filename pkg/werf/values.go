@@ -64,7 +64,7 @@ func resolveFiles(files, paths []string, env string) ([]string, error) {
 			if name := stem(file); file != root && name != "" && name != env {
 				for _, known := range []string{strings.ReplaceAll(path, "{env}", name), SecretFile(name)} {
 					if _, err := os.Stat(known); err == nil {
-						return fmt.Errorf("%s belongs to the environment %q, and not to %q", file, name, env)
+						return fmt.Errorf("%s: %s belongs to the environment %q, and not to %q", path, file, name, env)
 					}
 				}
 			}

@@ -332,8 +332,10 @@ werf:
       configmap: web
 ```
 
-- A missing file, or a missing path with `{env}`, stops the command. Use `{env}`
-  in at least one of them: without it, ops cannot detect a wrong `--env`.
+- A missing entry of `values_files` or `secrets_files` stops the command, and so
+  does a missing `werf.values` or `werf.secrets` path with `{env}`. ops skips a
+  missing path without `{env}`.
+- Use `{env}` in at least one entry: without it, ops cannot detect a wrong `--env`.
 - `werf.values` and `werf.secrets` accept a directory per environment, such as
   `.helm/values/{env}`. A directory without `{env}` stops the command.
 - Without `k8s.context`, werf uses the current context of the machine.
