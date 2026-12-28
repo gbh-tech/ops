@@ -4,6 +4,7 @@ import (
 	"errors"
 	ecscmd "ops/cmd/ecs"
 	"ops/pkg/config"
+	"ops/pkg/werf"
 	"strings"
 
 	"charm.land/log/v2"
@@ -12,8 +13,8 @@ import (
 
 // Flags of "ops deploy" that only one backend uses.
 var (
-	ecsOnlyDeployFlags  = []string{"app", "tag", "skip-migrations", "app-config"}
-	werfOnlyDeployFlags = []string{"repo"}
+	ecsOnlyDeployFlags  = []string{"app", "skip-migrations", "app-config"}
+	werfOnlyDeployFlags = []string{"repo", "service"}
 )
 
 // Command is "ops deploy". It deploys with the deployment backend that the
@@ -29,14 +30,18 @@ selects (see "ops config").
         migrations and updates the ECS service
   werf  runs "werf converge"
 
---app, --tag, --skip-migrations and --app-config apply to the ecs backend only.
---repo applies to the werf backend only. A flag that the active backend does not use
-stops the command.`,
+--app, --skip-migrations and --app-config apply to the ecs backend only. --repo
+and --service apply to the werf backend only. A flag that the active backend
+does not use stops the command.
+
+With the werf backend, --tag adds the tag <image>-<tag> to each image. --service
+needs a chart that keeps the running image of the other services.`,
 	Example: `  # ECS
   ops deploy --app my-app --env stage --tag v1.2.3
 
   # werf
-  ops deploy --env stage`,
+  ops deploy --env stage
+  ops deploy --env stage --service api --service worker`,
 	Args: cobra.NoArgs,
 	Run: func(cmd *cobra.Command, args []string) {
 		cfg := config.LoadConfig()
@@ -48,8 +53,9 @@ stops the command.`,
 			ecscmd.RunDeploy(cmd, args)
 		case "werf":
 			requireNoFlags(cmd, backend, ecsOnlyDeployFlags)
-			repo, _ := cmd.Flags().GetString("repo")
-			runWerf(cfg, "converge", env, repo)
+			opts := werfOptions(cmd)
+			opts.Command, opts.Env = "converge", env
+			runWerf(cfg, opts)
 		default:
 			log.Fatal("ops deploy does not support the active deployment backend", "deployment", backend)
 		}
@@ -101,10 +107,10 @@ func requireNoFlags(cmd *cobra.Command, backend string, names []string) {
 }
 
 // UseBackend makes a command of the ecs backend also run with the werf
-// backend: when the config selects werf, the command runs werfCommand and
+// backend: when the config selects werf, the command runs werfRun and
 // rejects the flags in ecsOnlyFlags. With any other backend the command does
 // not change.
-func UseBackend(c *cobra.Command, werfCommand string, ecsOnlyFlags []string) {
+func UseBackend(c *cobra.Command, werfRun func(*config.OpsConfig, *cobra.Command), ecsOnlyFlags []string) {
 	ecsRun := c.Run
 	c.Run = func(cmd *cobra.Command, args []string) {
 		cfg := config.LoadConfig()
@@ -113,13 +119,25 @@ func UseBackend(c *cobra.Command, werfCommand string, ecsOnlyFlags []string) {
 			return
 		}
 		requireNoFlags(cmd, "werf", ecsOnlyFlags)
-		runWerf(cfg, werfCommand, requireEnv(cmd), "")
+		werfRun(cfg, cmd)
+	}
+}
+
+func UseBackends(c *cobra.Command) {
+	switch c.Name() {
+	case "render":
+		UseBackend(c, func(cfg *config.OpsConfig, cmd *cobra.Command) {
+			runWerf(cfg, werf.Options{Command: "render", Env: requireEnv(cmd)})
+		}, []string{"app", "tag", "app-config"})
+	case "logs":
+		c.Short = "Print recent logs of an ECS service or a Kubernetes Deployment"
+		UseBackend(c, werfLogs, []string{"app-config"})
 	}
 }
 
 func init() {
 	ecscmd.AddDeployFlags(Command)
-	Command.Flags().StringP("repo", "r", "", "Container image registry (werf backend; defaults to the registry of the config)")
+	addWerfFlags(Command)
 
 	Command.AddCommand(WerfCommand)
 }

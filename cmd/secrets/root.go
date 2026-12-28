@@ -21,7 +21,7 @@ var Command = &cobra.Command{
 
 // requireWerfProvider fatals with a clear message when the deployment provider
 // is not werf, since the secrets commands invoke the werf CLI directly.
-func requireWerfProvider() {
+func requireWerfProvider() *config.OpsConfig {
 	cfg := config.LoadConfig()
 	if cfg.DeploymentProvider() != "werf" {
 		log.Fatal(
@@ -29,6 +29,7 @@ func requireWerfProvider() {
 			"current", cfg.DeploymentProvider(),
 		)
 	}
+	return cfg
 }
 
 func secretsCommandFlags(cmd *cobra.Command) secretsCommandOptions {

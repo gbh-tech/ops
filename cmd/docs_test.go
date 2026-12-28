@@ -58,9 +58,10 @@ func findSubcommand(cmd *cobra.Command, token string) *cobra.Command {
 // fails when one of them names an ops command that the command tree does not
 // have. The agents of other repositories follow these files, so a command
 // that changes must change here too.
+//
+// Not parallel: the test walks the command tree of the package, and Cobra
+// sorts the children of a command on the first read.
 func TestAgentDocsNameExistingCommands(t *testing.T) {
-	t.Parallel()
-
 	files, err := filepath.Glob(filepath.Join("..", "docs", "*.md"))
 	if err != nil {
 		t.Fatal(err)

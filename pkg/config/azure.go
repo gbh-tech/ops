@@ -6,8 +6,9 @@ import (
 )
 
 type AzureConfig struct {
-	Location      string `mapstructure:"location"`
-	ResourceGroup string `mapstructure:"resource_group"`
+	Location       string `mapstructure:"location"`
+	ResourceGroup  string `mapstructure:"resource_group"`
+	SubscriptionID string `mapstructure:"subscription_id"`
 }
 
 func CheckAzureConfig(config AzureConfig) {

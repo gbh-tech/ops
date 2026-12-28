@@ -45,7 +45,7 @@ func addCommandFlags(c *cobra.Command) {
 	case "logs":
 		c.Flags().Duration("since", 10*time.Minute, "Show logs since this duration ago")
 	case "run":
-		c.Flags().StringP("command", "c", "", "Command to execute inside the container (required unless the command is invoked as 'shell')")
+		c.Flags().StringP("command", "c", "", "Command to execute inside the container, as one string; the alternative to the arguments after --")
 		c.Flags().StringP("shell", "s", "/bin/sh", "Shell binary to open inside the container when the command is invoked as 'shell' (e.g. /bin/bash)")
 	case "vars":
 		c.Flags().StringP("format", "f", "table", "Output format: table | dotenv")
@@ -83,5 +83,5 @@ func SecretsListCommand() *cobra.Command {
 // ECS config on AWS, or when the app config is not valid.
 func LoadAppForSecrets(app, env, appConfigOverride string) (*config.OpsConfig, pkgapp.AppConfig, pkgecs.MergedConfig) {
 	appCfg, merged := loadAppForInspect(app, env, appConfigOverride)
-	return config.LoadConfig(), appCfg, merged
+	return config.LoadConfigFor(env), appCfg, merged
 }

@@ -8,11 +8,11 @@ import (
 func TestUnsupportedFlags(t *testing.T) {
 	t.Parallel()
 
-	set := map[string]bool{"tag": true, "repo": true}
+	set := map[string]bool{"app": true, "tag": true, "repo": true}
 	changed := func(name string) bool { return set[name] }
 
-	if got := unsupportedFlags(changed, ecsOnlyDeployFlags); !slices.Equal(got, []string{"--tag"}) {
-		t.Errorf("ecs-only flags = %v, want [--tag]", got)
+	if got := unsupportedFlags(changed, ecsOnlyDeployFlags); !slices.Equal(got, []string{"--app"}) {
+		t.Errorf("ecs-only flags = %v, want [--app]", got)
 	}
 	if got := unsupportedFlags(changed, werfOnlyDeployFlags); !slices.Equal(got, []string{"--repo"}) {
 		t.Errorf("werf-only flags = %v, want [--repo]", got)
@@ -22,13 +22,27 @@ func TestUnsupportedFlags(t *testing.T) {
 	}
 }
 
-func TestWerfCommandsCoverBothLists(t *testing.T) {
+func TestCheckRestartTarget(t *testing.T) {
 	t.Parallel()
 
-	for _, command := range []string{"converge", "render", "dismiss", "build", "plan", "export", "secrets"} {
-		if !slices.Contains(werfCommands(), command) {
-			t.Errorf("werfCommands() lacks %q", command)
+	if checkRestartTarget("", false) == nil || checkRestartTarget("api", true) == nil {
+		t.Error("restart must need exactly one of --app and --all")
+	}
+	if checkRestartTarget("api", false) != nil || checkRestartTarget("", true) != nil {
+		t.Error("restart must accept --app or --all")
+	}
+}
+
+func TestCheckServices(t *testing.T) {
+	t.Parallel()
+
+	for _, services := range [][]string{nil, {""}, {" "}, {"api", ""}} {
+		if checkServices(true, services) == nil {
+			t.Errorf("--service %q must be an error", services)
 		}
+	}
+	if checkServices(false, nil) != nil || checkServices(true, []string{"api"}) != nil {
+		t.Error("no --service, or a named one, must pass")
 	}
 }
 

@@ -1,7 +1,6 @@
 package secrets
 
 import (
-	"fmt"
 	"ops/pkg/utils"
 	"ops/pkg/werf"
 
@@ -13,7 +12,7 @@ var decryptCommand = &cobra.Command{
 	Use:   "decrypt",
 	Short: "Decrypts secrets",
 	Run: func(cmd *cobra.Command, args []string) {
-		requireWerfProvider()
+		cfg := requireWerfProvider()
 		opts := secretsCommandFlags(cmd)
 
 		if !opts.Root && opts.Env == "" {
@@ -23,7 +22,7 @@ var decryptCommand = &cobra.Command{
 		if opts.Root {
 			log.Info("Decrypting secrets...", "file", werf.DefaultSecretValuesFile)
 			utils.RequiredFileExists(werf.DefaultSecretValuesFile)
-			werf.CommandWithSecrets(&werf.CommandSecretsOptions{
+			werf.CommandWithSecrets(cfg.Werf, &werf.CommandSecretsOptions{
 				Command:  "decrypt",
 				FilePath: werf.DefaultSecretValuesFile,
 			})
@@ -31,10 +30,10 @@ var decryptCommand = &cobra.Command{
 
 		if opts.Env != "" {
 			log.Info("Decrypting secrets for selected environment.", "env", opts.Env)
-			secretFile := fmt.Sprintf("%s/%s.yaml", ".helm/secrets", opts.Env)
+			secretFile := werf.SecretFile(opts.Env)
 
 			utils.RequiredFileExists(secretFile)
-			werf.CommandWithSecrets(&werf.CommandSecretsOptions{
+			werf.CommandWithSecrets(cfg.Werf, &werf.CommandSecretsOptions{
 				Command:  "decrypt",
 				FilePath: secretFile,
 			})

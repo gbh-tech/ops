@@ -8,6 +8,7 @@ import (
 	ecscmd "ops/cmd/ecs"
 	"ops/pkg/secretstore"
 	"ops/pkg/shellenv"
+	"ops/pkg/utils"
 
 	"charm.land/log/v2"
 	"github.com/spf13/cobra"
@@ -59,7 +60,7 @@ terminal the command prints the variable names only, never the values.`,
 			log.Fatal("Cannot export the secrets", "env", env, "err", err)
 		}
 
-		if isTerminal(os.Stdout) {
+		if utils.IsTerminal(os.Stdout) {
 			log.Warn("stdout is a terminal: ops prints the variable names only. Load the values with eval \"$(ops secrets export ...)\"")
 			for _, name := range shellenv.Names(values) {
 				fmt.Println(name)
@@ -71,16 +72,6 @@ terminal the command prints the variable names only, never the values.`,
 			log.Fatal("Failed to write the export statements", "err", err)
 		}
 	},
-}
-
-// isTerminal reports whether f is a character device, such as an interactive
-// terminal. A pipe, a file, and a command substitution are not.
-func isTerminal(f *os.File) bool {
-	info, err := f.Stat()
-	if err != nil {
-		return false
-	}
-	return info.Mode()&os.ModeCharDevice != 0
 }
 
 func init() {

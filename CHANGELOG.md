@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.26.0
+
+### Minor Changes
+
+- 5eec419: Safer werf deployments: `{env}` in the values and secrets settings selects the files of the environment, and a directory without `{env}` stops the command. The default image repository follows `--env`. `k8s.context` pins the cluster and `werf.version` the werf version. Read `docs/upgrading.md` before you upgrade a werf or Azure repository.
+
+  New for werf: `ops plan`, `ops restart`, `ops logs`, `--service` (werf v3), `--tag`, `werf.repo`, `werf.atomic` and `werf.env_files`. `build` and `export` no longer pass `--values`, which werf rejects.
+
+  New for Azure: `ops registry-login`, and `ops kube-config` reads the resource group, subscription and cluster name from the config.
+
+  New `local.compose_file`: `ops local` runs a Compose file of the repository.
+
+## 1.25.0
+
+### Minor Changes
+
+- d159505: New `ops local env [unit] [-- command...]`, which gives the values of the local environment to a process that runs on the machine without Docker. With a unit, the values are the `environment` of the `[global]` and `[local]` sections and the secrets of the `[local]` section; without a unit in a mono-repo, they are the secrets of all the units. Without a command it prints `export NAME='value'` lines to load with `eval "$(ops local env <unit>)"`; with a command after `--` it prints no value and runs the command with the values, and the exit code is that of the command. On an error it prints nothing on stdout and starts no command, and when stdout is a terminal it prints the variable names only. The command needs no Docker and no `Dockerfile`.
+
+  New `secrets.personal.name` in the ops config, for a personal secret of each developer in AWS Secrets Manager. `{user}` in the name is the IAM user name of the AWS credentials, and `OPS_PERSONAL_SECRET` replaces the name, for example for an assumed role. `ops local env` adds each key of the personal secret to its output; `ops local deploy` and `ops local run` replace the value of a secret that a unit declares. A developer without a personal secret gets the values of the team. The setting needs the `aws` secret provider: with `provider: 1password` it stops the command. A config without the key has no change.
+
+- dc7a1dc: `ops run` takes the command after `--`: `ops run --app <app> --env <env> -- ls -la /app`. ops joins the arguments into one string for ECS Exec. An argument that has white space or a character with a meaning for a shell goes in single quotes, so it arrives literal. The `--command` flag stays, and a command line with the two forms stops with an error. `ops shell` stops on a command after `--`.
+
+### Patch Changes
+
+- 42a0f4a: Correct the help of the `--provider` and `--deployment` flags. The help listed `gcp` and `ansible`, which no command implements. The flags and the config still accept the two values. The message for a config with no cloud provider block does not name a `gcp:` block now, because the config has no such block.
+
+## 1.24.0
+
+### Minor Changes
+
+- 4e54d97: ops supports one AWS account per environment. `aws.accounts` in `.ops/config.yaml` maps each environment to its account and replaces `aws.account_id`; a config sets one or the other, and an environment missing from the map stops the command instead of falling back to another account. The role and secret ARNs and the default registry URL use the account of the environment. The new `registry.account_id` names the account of a registry that every environment shares, as an alternative to `registry.url`. With `aws.accounts`, the ECS commands that call AWS stop when the AWS credentials belong to another account than the environment's; a config with `aws.account_id` gets no such check. `ops config --env <env>` prints the settings of an environment, and `ops registry-login --env <env>` logs in to the registry of an environment that has its own. `aws.accounts` applies only when AWS is the active cloud provider. A repository that moves to `aws.accounts` must install this version first: an older version stops on a config without `aws.account_id`.
+
 ## 1.23.0
 
 ### Minor Changes

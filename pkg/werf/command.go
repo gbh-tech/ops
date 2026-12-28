@@ -1,67 +1,114 @@
 package werf
 
 import (
-	"ops/pkg/config"
+	"bytes"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
 	"slices"
+
+	"ops/pkg/config"
 
 	"charm.land/log/v2"
 )
 
-// commandsWithoutValues lists the werf commands that do not accept --values
-// and --secret-values. "werf dismiss" removes a release and renders nothing.
-var commandsWithoutValues = []string{"dismiss"}
-
-// appendValuesAndSecrets appends configured werf values and secret values
-// files/paths to a werf command slice. Shared by Command and CommandWithoutRepo.
-func appendValuesAndSecrets(cmd []string, werfConfig config.WerfConfig) []string {
-	cmd = append(cmd, GetValuesFiles(werfConfig)...)
-	cmd = append(cmd, GetValuesPaths(werfConfig)...)
-	cmd = append(cmd, GetSecretValuesFiles(werfConfig)...)
-	cmd = append(cmd, GetSecretValuesPaths(werfConfig)...)
-	return cmd
+type Options struct {
+	Command string
+	Env     string
+	Repo    string
+	// Context is empty to use the current one.
+	Context string
+	// Services is empty to use all the images.
+	Services []string
+	// Tag adds the tag <image>-<Tag>. For "export" it is the full destination.
+	Tag string
 }
 
-// Command runs a werf command that requires a repo (--repo, --env, --dev, plus
-// any configured extra values and secret values files/paths).
-func Command(werfConfig config.WerfConfig, options *CommandOptions) {
-	cmd := []string{
-		"werf",
-		options.Command,
-		"--env",
-		options.Env,
-		"--repo",
-		options.Repo,
-		"--dev",
+// Args gives each command only the flags that werf v2 and v3 accept.
+func Args(cfg config.WerfConfig, o Options) ([]string, error) {
+	if !slices.Contains(Commands, o.Command) {
+		return nil, fmt.Errorf("unknown werf command %q; supported: %v", o.Command, Commands)
 	}
+	is := func(commands ...string) bool { return slices.Contains(commands, o.Command) }
 
-	cmd = appendValuesAndSecrets(cmd, werfConfig)
+	args := []string{o.Command}
+	if len(o.Services) > 0 {
+		if !is("build", "converge", "plan") {
+			return nil, fmt.Errorf("werf %s does not accept a service", o.Command)
+		}
+		args = append(args, o.Services...)
+	}
+	args = append(args, "--env", o.Env, "--dev")
 
-	log.Info("Werf command", "cmd", cmd)
-	execWerfCommand(cmd)
+	if is("build", "converge", "export", "plan") {
+		if o.Repo == "" {
+			return nil, errors.New("no image repository; set registry.url in the ops config or use --repo")
+		}
+		args = append(args, "--repo", o.Repo)
+	}
+	if o.Tag != "" {
+		switch {
+		case is("build", "converge", "plan"):
+			args = append(args, "--add-custom-tag", "%image%-"+o.Tag)
+		case is("export"):
+			args = append(args, "--tag", o.Tag)
+		default:
+			return nil, fmt.Errorf("werf %s does not accept a tag", o.Command)
+		}
+	}
+	if o.Context != "" && is("converge", "dismiss", "plan") {
+		args = append(args, "--kube-context", o.Context)
+	}
+	if cfg.Atomic && is("converge") {
+		args = append(args, "--atomic")
+	}
+	if is("converge", "plan", "render") {
+		values, err := valuesArgs(cfg, o.Env)
+		if err != nil {
+			return nil, err
+		}
+		args = append(args, values...)
+	}
+	return args, nil
 }
 
-// CommandWithoutRepo runs a werf command without --repo (e.g. render or
-// cleanup) but still applies --env, --dev, and configured extra values/secret
-// values files and paths.
-func CommandWithoutRepo(werfConfig config.WerfConfig, options *CommandNoRepoOptions) {
-	cmd := noRepoArgs(werfConfig, options)
-
-	log.Info("Werf command", "cmd", cmd)
-	execWerfCommand(cmd)
+func Run(cfg config.WerfConfig, o Options) error {
+	args, err := Args(cfg, o)
+	if err != nil {
+		return err
+	}
+	if err := checkVersion(cfg, len(o.Services) > 0 && o.Command != "build"); err != nil {
+		return err
+	}
+	if len(cfg.EnvFiles) > 0 && slices.Contains([]string{"build", "converge", "export", "plan"}, o.Command) {
+		if err := writeEnvFiles(cfg, o.Env); err != nil {
+			return err
+		}
+	}
+	return execWerf(args)
 }
 
-// noRepoArgs returns the argument list of a werf command without --repo. A
-// command in commandsWithoutValues gets no values and no secret values.
-func noRepoArgs(werfConfig config.WerfConfig, options *CommandNoRepoOptions) []string {
-	cmd := []string{
-		"werf",
-		options.Command,
-		"--env",
-		options.Env,
-		"--dev",
+func execWerf(args []string) error {
+	log.Info("Werf command", "cmd", append([]string{"werf"}, args...))
+	cmd := exec.Command("werf", args...)
+	cmd.Stdin = os.Stdin
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("werf %s: %w", args[0], err)
 	}
-	if slices.Contains(commandsWithoutValues, options.Command) {
-		return cmd
+	return nil
+}
+
+// output does not print stdout, which can have secret values.
+func output(args ...string) ([]byte, error) {
+	var stdout, stderr bytes.Buffer
+	cmd := exec.Command("werf", args...)
+	cmd.Stdout = &stdout
+	cmd.Stderr = &stderr
+	if err := cmd.Run(); err != nil {
+		return nil, fmt.Errorf("werf %s: %w\n%s", args[0], err, stderr.String())
 	}
-	return appendValuesAndSecrets(cmd, werfConfig)
+	return stdout.Bytes(), nil
 }

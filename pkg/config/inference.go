@@ -6,10 +6,13 @@ import (
 	"charm.land/log/v2"
 )
 
-// supportedProviders lists the cloud providers ops can dispatch to. The
-// active one is inferred from which provider block is defined in the config
-// (`aws:`, `azure:`, …) and disambiguated by the top-level `provider:` key
-// or the persistent --provider flag.
+// supportedProviders lists the values that `provider:` and --provider accept.
+// The active one is inferred from which provider block is defined in the
+// config (`aws:` or `azure:`) and disambiguated by the top-level `provider:`
+// key or the persistent --provider flag.
+//
+// `gcp` is accepted for compatibility: the config has no `gcp:` block and no
+// command has a GCP implementation, so the help of --provider does not list it.
 var supportedProviders = []string{
 	"aws",
 	"azure",
@@ -18,7 +21,10 @@ var supportedProviders = []string{
 
 // supportedDeployments mirrors supportedProviders for deployment tools.
 // The active one is inferred from which deployment block is defined
-// (`ecs:`, `werf:`, …) and disambiguated by `deployment:` / --deployment.
+// (`ecs:` or `werf:`) and disambiguated by `deployment:` / --deployment.
+//
+// `ansible` is accepted for compatibility: no command has an Ansible
+// implementation, so the help of --deployment does not list it.
 var supportedDeployments = []string{
 	"ecs",
 	"werf",
@@ -46,7 +52,7 @@ func resolveProvider(c *OpsConfig) string {
 	defined := definedCloudBlocks(c)
 	switch len(defined) {
 	case 0:
-		log.Fatal("No cloud provider block defined. Add an `aws:` (or `azure:`, `gcp:`) section to .ops/config.yaml.")
+		log.Fatal("No cloud provider block defined. Add an `aws:` or `azure:` section to .ops/config.yaml.")
 	case 1:
 		return defined[0]
 	default:
@@ -88,7 +94,7 @@ func resolveDeployment(c *OpsConfig) string {
 
 func definedCloudBlocks(c *OpsConfig) []string {
 	out := []string{}
-	if c.AWS.Region != "" || c.AWS.AccountId != "" {
+	if c.AWS.Region != "" || c.AWS.AccountId != "" || c.AWS.HasAccounts() {
 		out = append(out, "aws")
 	}
 	if c.Azure.Location != "" || c.Azure.ResourceGroup != "" {
@@ -102,7 +108,10 @@ func definedDeploymentBlocks(c *OpsConfig) []string {
 	if c.ECS.Cluster != "" {
 		out = append(out, "ecs")
 	}
-	werfConfigured := len(c.Werf.Services) > 0 || len(c.Werf.ValuesPaths) > 0 || len(c.Werf.SecretsPaths) > 0
+	werfConfigured := len(c.Werf.Services) > 0 ||
+		len(c.Werf.ValuesPaths) > 0 || len(c.Werf.SecretsPaths) > 0 ||
+		len(c.Werf.ValuesFiles) > 0 || len(c.Werf.SecretsFiles) > 0 ||
+		c.Werf.Version != 0 || c.Werf.Repo != "" || c.Werf.Atomic || len(c.Werf.EnvFiles) > 0
 	if werfConfigured {
 		out = append(out, "werf")
 	}

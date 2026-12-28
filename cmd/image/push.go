@@ -42,7 +42,7 @@ points directly to an app config that defines the image name.`,
 		tag := resolveTag(cmd.Flags().Lookup("tag").Value.String(), env)
 		appConfigOverride, _ := cmd.Flags().GetString("app-config")
 
-		cfg := config.LoadConfig()
+		cfg := config.LoadConfigFor(env)
 
 		if cfg.IsMonoRepo() && app == "" {
 			log.Fatal("--app is required in mono-repo mode (repo_mode: mono)")

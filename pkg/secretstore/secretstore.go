@@ -6,11 +6,14 @@ package secretstore
 import (
 	"context"
 	"fmt"
+	"os"
 	"strings"
 
 	pkgapp "ops/pkg/app"
 	pkgaws "ops/pkg/aws"
 	"ops/pkg/config"
+
+	"github.com/aws/aws-sdk-go-v2/service/sts"
 )
 
 // Fetcher returns the value of each key in keys from one secret.
@@ -25,13 +28,18 @@ type Store struct {
 	// provider that identifies a secret by its name.
 	ArnPrefix string
 
-	fetch Fetcher
+	fetch    Fetcher
+	personal personalSource
 }
 
 // ForConfig returns the store that the secrets: section of cfg selects. It
 // makes no call to the provider.
 func ForConfig(cfg *config.OpsConfig) (*Store, error) {
 	provider, err := cfg.Secrets.ResolvedProvider()
+	if err != nil {
+		return nil, err
+	}
+	personalName, err := cfg.Secrets.ResolvedPersonalName()
 	if err != nil {
 		return nil, err
 	}
@@ -43,10 +51,27 @@ func ForConfig(cfg *config.OpsConfig) (*Store, error) {
 		}, nil
 	default:
 		arnPrefix := cfg.ECS.ResolvedSecretArnPrefix(cfg.AWS)
+		// A read goes to the region of the secret: the region of its ARN, or
+		// the region of the ARN prefix for a secret that a name identifies
+		// (ecs.secret_arn_prefix can name another region than aws.region).
+		// The reader makes each client on the first read, so a command that
+		// stops before the fetch needs no AWS session.
+		region := cfg.AWS.Region
+		if prefixRegion := pkgaws.ArnRegion(arnPrefix); prefixRegion != "" {
+			region = prefixRegion
+		}
+		reader := pkgaws.NewSecretReader(region, cfg.AWS.Profile)
 		return &Store{
 			Provider:  provider,
 			ArnPrefix: arnPrefix,
-			fetch:     awsFetcher(arnPrefix, cfg.AWS.Region, cfg.AWS.Profile),
+			fetch:     reader.FetchKeys,
+			personal: personalSource{
+				template:  personalName,
+				override:  os.Getenv(PersonalSecretEnvVar),
+				arnPrefix: arnPrefix,
+				identity:  awsIdentity(cfg.AWS.Region, cfg.AWS.Profile),
+				fetch:     reader.FetchObject,
+			},
 		}, nil
 	}
 }
@@ -111,14 +136,11 @@ func Collect(ctx context.Context, specs []pkgapp.EnvSecretSpec, fetch Fetcher) (
 	return out, nil
 }
 
-// awsFetcher reads from AWS Secrets Manager. A read goes to the region of
-// the secret: the region of its ARN, or the region of the ARN prefix for a
-// secret that a name identifies (ecs.secret_arn_prefix can name another
-// region than aws.region). The reader makes each client on the first read, so
-// a command that stops before the fetch needs no AWS session.
-func awsFetcher(arnPrefix, region, profile string) Fetcher {
-	if prefixRegion := pkgaws.ArnRegion(arnPrefix); prefixRegion != "" {
-		region = prefixRegion
+// awsIdentity returns the name of the IAM user of the AWS credentials. It
+// makes the STS call only when the store reads a personal secret whose name
+// has the {user} placeholder.
+func awsIdentity(region, profile string) Identity {
+	return func(ctx context.Context) (string, bool, error) {
+		return pkgaws.IAMUserName(ctx, sts.NewFromConfig(pkgaws.NewAWSConfig(ctx, region, profile)))
 	}
-	return pkgaws.NewSecretReader(region, profile).FetchKeys
 }

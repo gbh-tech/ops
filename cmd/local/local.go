@@ -44,8 +44,14 @@ A unit is part of the local environment when its deploy/config.toml has the
 [local] section (or the section that local.env names). The dependencies, such
 as a database, come from local.dependencies in the ops config.
 
+A repository that has its own Compose file sets local.compose_file, and the
+commands run that file as it is.
+
 ops reads the secrets of each unit from the secret provider and passes them to
-Docker Compose in memory. ops writes no secret value to a file.`,
+Docker Compose in memory. ops writes no secret value to a file.
+
+"ops local env" gives the same values to a process that runs on this machine
+without Docker.`,
 }
 
 var deployCmd = &cobra.Command{
@@ -63,6 +69,9 @@ mounts and the command of that table, for example to reload on a file change.`,
   ops local deploy public-api`,
 	Run: func(cmd *cobra.Command, args []string) {
 		dev, _ := cmd.Flags().GetBool("dev")
+		if runRepoCompose(dev, append([]string{"up", "--detach", "--build", "--remove-orphans"}, args...)) {
+			return
+		}
 		s := prepare(dev)
 		s.requireServices(args)
 		runCompose(append(s.fileArgs("up", "--detach", "--build", "--remove-orphans"), args...), s.secretEnv(args))
@@ -141,10 +150,32 @@ Without a command the container runs the command of the unit.`,
 	Args: cobra.MinimumNArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		dev, _ := cmd.Flags().GetBool("dev")
+		if runRepoCompose(dev, append([]string{"run", "--rm"}, args...)) {
+			return
+		}
 		s := prepare(dev)
 		s.requireServices(args[:1])
 		runCompose(append(s.fileArgs("run", "--rm"), args...), s.secretEnv(args[:1]))
 	},
+}
+
+// runRepoCompose returns false when the config sets no local.compose_file.
+func runRepoCompose(dev bool, verb []string) bool {
+	cfg := config.LoadConfig()
+	if cfg.Local.ComposeFile == "" {
+		return false
+	}
+	if dev {
+		log.Fatal("--dev needs the units of ops; local.compose_file has its own mounts and commands")
+	}
+	runCompose(repoComposeArgs(projectName(cfg), cfg.Local.ComposeFile, verb...), nil)
+	return true
+}
+
+// repoComposeArgs sets no --project-directory, so the relative paths in the
+// file resolve from its own directory.
+func repoComposeArgs(project, file string, verb ...string) []string {
+	return append([]string{"compose", "--project-name", project, "--file", file}, verb...)
 }
 
 // session is the rendered local environment of one command.
@@ -273,20 +304,32 @@ func (s *session) fileArgs(verb ...string) []string {
 // "NAME=value" entries for the environment of Docker Compose. An empty
 // selection means all the units.
 func (s *session) secretEnv(selected []string) []string {
+	// The store makes this check, but the returns below come before the
+	// store. Without it, a config that the store rejects stops the command
+	// only when a unit declares a secret.
+	if _, err := s.cfg.Secrets.ResolvedPersonalName(); err != nil {
+		log.Fatal("Invalid secrets config", "err", err)
+	}
 	if len(s.rendered.SecretVars) == 0 {
 		return nil
 	}
-	store, err := secretstore.ForConfig(s.cfg)
+	values := map[string]map[string]string{}
+	units := unitsWithSecrets(s.units, selected)
+	if len(units) == 0 {
+		return secretEnviron(s.rendered.SecretVars, values)
+	}
+
+	cfg, err := secretConfig(s.cfg, s.env)
+	if err != nil {
+		log.Fatal("No AWS account for the local environment. Add it to aws.accounts in the ops config.", "env", s.env, "err", err)
+	}
+	store, err := secretstore.ForConfig(cfg)
 	if err != nil {
 		log.Fatal("Invalid secrets config", "err", err)
 	}
 
 	ctx := context.Background()
-	values := map[string]map[string]string{}
-	for _, unit := range s.units {
-		if len(unit.Secrets) == 0 || !isSelected(selected, unit.ID) {
-			continue
-		}
+	for _, unit := range units {
 		specs, err := store.Resolve(unit.AppConfig, s.env, unit.SecretsName)
 		if err != nil {
 			log.Fatal("Cannot resolve the secrets", "unit", unit.ID, "err", err)
@@ -298,7 +341,70 @@ func (s *session) secretEnv(selected []string) []string {
 		}
 		values[unit.ID] = unitValues
 	}
+
+	// The Compose file has a variable only for a secret that a unit declares,
+	// so the personal secret replaces the values of those names only.
+	personal := personalValues(ctx, store)
+	for _, unit := range units {
+		if names := overlayDeclared(values[unit.ID], personal); len(names) > 0 {
+			log.Info("The personal secret replaces values", "unit", unit.ID, "names", names)
+		}
+	}
 	return secretEnviron(s.rendered.SecretVars, values)
+}
+
+// personalValues reads the personal secret of the developer and returns its
+// values, or nil when the config sets none or the developer has none.
+func personalValues(ctx context.Context, store *secretstore.Store) map[string]string {
+	if !store.HasPersonal() {
+		return nil
+	}
+	personal, err := store.Personal(ctx)
+	if err != nil {
+		log.Fatal("Failed to read the personal secret", "err", err)
+	}
+	switch {
+	case personal.Skipped != "":
+		log.Warn("No personal secret: " + personal.Skipped)
+	case personal.Values != nil:
+		log.Info("Read the personal secret", "name", personal.Name, "count", len(personal.Values))
+	}
+	return personal.Values
+}
+
+// overlayDeclared replaces each value of values that personal also has, and
+// returns the names that it replaced, sorted. It adds no name to values.
+func overlayDeclared(values, personal map[string]string) []string {
+	names := []string{}
+	for name := range values {
+		if value, ok := personal[name]; ok {
+			values[name] = value
+			names = append(names, name)
+		}
+	}
+	slices.Sort(names)
+	return names
+}
+
+func unitsWithSecrets(units []pkglocal.DiscoveredUnit, selected []string) []pkglocal.DiscoveredUnit {
+	out := []pkglocal.DiscoveredUnit{}
+	for _, unit := range units {
+		if len(unit.Secrets) > 0 && isSelected(selected, unit.ID) {
+			out = append(out, unit)
+		}
+	}
+	return out
+}
+
+func secretConfig(cfg *config.OpsConfig, env string) (*config.OpsConfig, error) {
+	provider, err := cfg.Secrets.ResolvedProvider()
+	if err != nil {
+		return nil, err
+	}
+	if provider != config.SecretsProviderAWS {
+		return cfg, nil
+	}
+	return cfg.ForEnv(env)
 }
 
 func isSelected(selected []string, unit string) bool {
@@ -360,5 +466,5 @@ func init() {
 	logsCmd.Flags().BoolP("follow", "f", false, "Follow the log output")
 	logsCmd.Flags().Int("tail", 100, "Number of lines to show from the end of the logs of each container")
 
-	Command.AddCommand(deployCmd, sleepCmd, wakeCmd, destroyCmd, statusCmd, logsCmd, runCmd)
+	Command.AddCommand(deployCmd, sleepCmd, wakeCmd, destroyCmd, statusCmd, logsCmd, runCmd, envCmd)
 }

@@ -6,8 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 `ops` is a Go CLI (Cobra + Viper) that unifies DevOps/SRE workflows —
 Kubernetes context setup, container registry auth, Werf deployments, secrets,
-and git helpers — across multiple cloud providers (AWS today; Azure partially
-scaffolded).
+and git helpers — across multiple cloud providers (AWS and Azure).
 
 ## Common commands
 
@@ -60,9 +59,10 @@ changesets / commitlint tooling).
   only for the active cloud provider.
 - The repo's own `.ops/config.yaml` is checked in and doubles as the example
   config; Werf/Helm values live under `.helm/`.
-- **Provider dispatch pattern**: cloud (`aws`/`azure`/`gcp`) and deployment
-  (`ecs`/`werf`/`ansible`) providers are inferred from which provider blocks
-  are defined in the config (`aws:`, `azure:`, `ecs:`, `werf:`, …). When
+- **Provider dispatch pattern**: cloud (`aws`/`azure`) and deployment
+  (`ecs`/`werf`) providers are inferred from which provider blocks
+  are defined in the config (`aws:`, `azure:`, `ecs:`, `werf:`). The values
+  `gcp` and `ansible` are accepted and have no implementation. When
   multiple blocks coexist, the active provider is chosen by the top-level
   `provider:` / `deployment:` keys in the config or by the persistent
   `--provider` / `--deployment` CLI flags. The registry kind and URL are
@@ -80,13 +80,11 @@ changesets / commitlint tooling).
 
 ### Cloud / platform packages (`pkg/`)
 - `pkg/aws` — ECR login, EKS kubeconfig fetch (shells out to `aws`).
-- `pkg/azure` — scaffolding; Azure checks are currently commented out in
-  `LoadConfig`.
+- `pkg/azure` — ACR login, AKS kubeconfig fetch (shells out to `az`).
 - `pkg/k8s` — kubeconfig assembly and auth helpers; consumed by `cmd/kube`.
-- `pkg/werf` — builds Werf CLI invocations. `values.go` assembles
-  `--values` / `--secret-values` args from `werf.values`, `werf.secrets`,
-  and `werf.values_files` in config, layered with per-env files discovered
-  under those directories.
+- `pkg/werf` — builds Werf CLI invocations. `values.go` selects the files of the
+  environment. `envfile.go` writes `werf.env_files`, from ConfigMaps and never
+  from a Secret.
 - `pkg/drift` — read-only comparison of an environment with a manifest of
   image tags, behind `ops drift`. `Targets` resolves catalog units of kind
   `ecs` and `lambda` from the repository config; `Checker` reads ECS, ECR and
@@ -112,11 +110,17 @@ changesets / commitlint tooling).
   from the config, and writes a secret as a reference to a variable
   (`OPS_SECRET_<UNIT>__<NAME>`) that `cmd/local` sets in the environment of
   `docker compose`. Never write a secret value to the file.
+  `DiscoverValues` finds the same units for `ops local env`, which gives the
+  values to a process on the host: it needs no `Dockerfile`, and `cmd/local`
+  renders and writes nothing for it.
 - `pkg/secretstore` — reads secret values on a developer machine from the
   provider that `secrets.provider` selects (AWS Secrets Manager or the `op`
-  CLI of 1Password). A deploy does not use it.
+  CLI of 1Password). A deploy does not use it. `Store.Personal` reads the
+  personal secret of the developer (`secrets.personal.name`, AWS only) for
+  the `ops local` commands. It makes no call when the config sets none, and
+  the STS call only for a name with the `{user}` placeholder.
 - `pkg/shellenv` — formats variables as shell `export` lines for
-  `ops secrets export`.
+  `ops secrets export` and `ops local env`.
 - `pkg/reviewapp/render` — renders a unit's `deploy/config.toml` for the
   review app section into the `UnitSpec` that travels in the manifest. The
   client renders; the controller never reads the repository. The helper unit

@@ -34,6 +34,8 @@ so a new key needs an ops version that has it. See the
   declares the flag; there is no global `--env`.
 - `--app` (`-a`) names the app on the ecs backend. It is mandatory in a
   mono-repo. `ops deploy` and `ops render` stop on `--app` on the werf backend.
+  `ops logs` and `ops restart` take the name of a Kubernetes Deployment there.
+- `--service` (`-s`) names an image of `werf.yaml` on the werf backend.
 - `--app-config` (`-g`) selects another config file of the app, for example
   for a worker.
 
@@ -50,7 +52,7 @@ Use these commands to inspect a repository or an environment.
 | Print the variables of an app | `ops vars --app <app> --env <env>` |
 | Print the secret references of an app (ecs) | `ops secrets list --app <app> --env <env>` |
 | Show the service of an app (ecs) | `ops status --app <app> --env <env>` |
-| Print the logs of an app (ecs) | `ops logs --app <app> --env <env>` |
+| Print the logs of an app or a Deployment | `ops logs --app <app> --env <env>` |
 | Compare an environment with a manifest (ecs) | `ops drift --env <env> --manifest <file>` |
 | Show the local environment | `ops local status`, `ops local logs` |
 | Show the review apps | `ops reviewapp list`, `ops reviewapp status --pr <number>` |
@@ -72,6 +74,9 @@ this table does not list it.
 | ---- | ------- |
 | Deploy an app (ecs) | `ops deploy --app <app> --env <env>` |
 | Run `werf converge` (werf) | `ops deploy --env <env>` |
+| Deploy some images (werf v3) | `ops deploy --env <env> --service <image>` |
+| Compare the chart with the cluster (werf). It pushes images | `ops plan --env <env>` |
+| Restart the pods of a Deployment (werf) | `ops restart --env <env> --app <deployment>` |
 | Remove the release of an environment (werf) | `ops destroy --env <env>` |
 | Go back to the previous task definition (ecs) | `ops rollback` |
 | Run the database migration (ecs) | `ops db-migrate` |
@@ -89,6 +94,33 @@ this table does not list it.
 it after `ops deploy` on the ecs backend. For an app with `replicas = 0` it
 examines nothing and its exit status is 0.
 
+## One AWS account per environment
+
+A repository whose environments live in different AWS accounts sets
+`aws.accounts` in `.ops/config.yaml` instead of `aws.account_id`:
+
+```yaml
+aws:
+  region: us-east-1
+  accounts:
+    stage: "222222222222"
+    production: "444444444444"
+registry:
+  account_id: "111111111111"   # optional: the account that holds the images
+```
+
+- Every environment that a command takes with `--env` needs an entry. A missing
+  one stops the command; ops never falls back to another account.
+- The role and secret ARNs use the account of the environment. The registry
+  URL uses `registry.account_id`, or `registry.url`, when one is set, and the
+  account of the environment otherwise.
+- The ECS commands that call AWS stop when the AWS credentials belong to
+  another account than the environment's.
+- `ops config --env <env>` prints the account, the ARNs and the registry URL of
+  an environment.
+- Without `registry.account_id` or `registry.url`, each environment has its
+  registry in its own account: use `ops registry-login --env <env>`.
+
 ## Secrets
 
 - `ops secrets export --app <app> --env <env>` prints the secret values of the
@@ -105,6 +137,19 @@ exports="$(ops secrets export --app <app> --env <env>)" && eval "$exports"
 
 - `ops local deploy` and `ops local run` read the same secrets and give them to
   Docker Compose in memory.
+- `ops local env <unit>` prints the environment values and the secrets of a
+  unit of the local environment as `export` lines. The rules of
+  `ops secrets export` apply to it.
+- In an agent session, use only `ops local env <unit> -- <command>`. The
+  output of a command of an agent is not a terminal, so the form without a
+  command prints each secret value into the session. With a command, ops
+  prints no value and starts the command only when each read passes.
+- `ops local env` runs from the repository root, and the command starts
+  there.
+- For the variable names of a unit, use `ops vars` and `ops secrets list`.
+- When the ops config sets `secrets.personal.name`, the `ops local` commands
+  also read the personal secret of the developer. Do not create, change, or
+  delete a personal secret.
 
 ## Rules
 

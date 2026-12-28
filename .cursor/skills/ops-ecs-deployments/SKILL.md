@@ -195,6 +195,7 @@ completion, prints CloudWatch logs, exits non-zero on failure.
 ### run / shell -- one-off command via ECS Exec
 
 ```sh
+ops run --app my-app --env stage -- ls -la /app
 ops run --app my-app --env stage --command "ls /app"
 ops shell --app my-app --env stage
 ops shell --app my-app --env stage --shell /bin/bash

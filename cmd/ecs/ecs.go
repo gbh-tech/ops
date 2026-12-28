@@ -24,6 +24,7 @@ import (
 	awsecs "github.com/aws/aws-sdk-go-v2/service/ecs"
 	ecstypes "github.com/aws/aws-sdk-go-v2/service/ecs/types"
 	"github.com/aws/aws-sdk-go-v2/service/scheduler"
+	"github.com/aws/aws-sdk-go-v2/service/sts"
 	"github.com/joho/godotenv"
 	"github.com/spf13/cobra"
 )
@@ -99,11 +100,17 @@ func ensureEcsOnAws(cfg *config.OpsConfig) {
 }
 
 func loadECSCtx(env string) *ecsCtx {
-	cfg := config.LoadConfig()
+	cfg := config.LoadConfigFor(env)
 	ensureEcsOnAws(cfg)
 
 	ctx := context.Background()
 	awsCfg := aws.NewAWSConfig(ctx, cfg.AWS.Region, cfg.AWS.Profile)
+
+	if cfg.AWS.HasAccounts() {
+		if err := aws.CheckAccount(ctx, sts.NewFromConfig(awsCfg), cfg.AWS.AccountId, env); err != nil {
+			log.Fatal("Wrong AWS account for this environment", "env", env, "err", err)
+		}
+	}
 
 	return &ecsCtx{
 		cfg:         cfg,
@@ -153,7 +160,7 @@ func loadApp(ec *ecsCtx, app, env, appConfigOverride string) (pkgapp.AppConfig, 
 // clients or a running cluster. Used by read-only inspection commands
 // (vars, secrets, render) that work purely from local config files.
 func loadAppForInspect(app, env, appConfigOverride string) (pkgapp.AppConfig, pkgecs.MergedConfig) {
-	cfg := config.LoadConfig()
+	cfg := config.LoadConfigFor(env)
 	ensureEcsOnAws(cfg)
 	requireAppInMonoRepo(cfg, app)
 
@@ -533,7 +540,7 @@ var ecsRenderCmd = &cobra.Command{
 		appConfigOverride, _ := cmd.Flags().GetString("app-config")
 
 		// render is a local-only dry-run: no AWS SDK clients are needed.
-		cfg := config.LoadConfig()
+		cfg := config.LoadConfigFor(env)
 		ensureEcsOnAws(cfg)
 		requireAppInMonoRepo(cfg, app)
 		base := pkgecs.BaseConfigFor(cfg, env)
@@ -844,7 +851,7 @@ With --format dotenv, use --output/-o to control the destination:
 		format, _ := cmd.Flags().GetString("format")
 		outputPath, _ := cmd.Flags().GetString("output")
 
-		cfg := config.LoadConfig()
+		cfg := config.LoadConfigFor(env)
 		ensureEcsOnAws(cfg)
 		requireAppInMonoRepo(cfg, app)
 
@@ -918,7 +925,7 @@ func runSecretsList(cmd *cobra.Command, _ []string) {
 	env, _ := cmd.Flags().GetString("env")
 	appConfigOverride, _ := cmd.Flags().GetString("app-config")
 
-	cfg := config.LoadConfig()
+	cfg := config.LoadConfigFor(env)
 	ensureEcsOnAws(cfg)
 	appCfg, merged := loadAppForInspect(app, env, appConfigOverride)
 	secrets, err := pkgecs.ResolveSecrets(appCfg, env, merged.SecretsName, cfg.ECS.ResolvedSecretArnPrefix(cfg.AWS))
@@ -1033,7 +1040,7 @@ Example:
 }
 
 var ecsRunCmd = &cobra.Command{
-	Use:     "run",
+	Use:     "run [flags] [-- command...]",
 	Aliases: []string{"shell"},
 	Short:   "Run a one-off command inside a running ECS container via ECS Exec",
 	Long: `Run a command inside a running ECS task container using ECS Exec.
@@ -1042,9 +1049,15 @@ Requires both the AWS CLI and the session-manager-plugin to be installed and on 
 The command connects to the first running task of the service and executes the given command.
 Invoke this command as 'ops shell' to open an interactive shell session instead.
 
+Give the command after "--", or as one string with --command. ops joins the
+arguments after "--" into one string. An argument that has white space or a
+character with a meaning for a shell goes in single quotes, so it arrives
+literal.
+
 Example:
+  ops run --app my-app --env stage -- ls -la /app
+  ops run --app my-app --env stage -- /bin/bash -c 'echo hello'
   ops run --app my-app --env stage --command "ls /app"
-  ops run --app my-app --env stage --command "/bin/bash -c 'echo hello'"
   ops shell --app my-app --env stage
   ops shell --app my-app --env stage --shell /bin/bash`,
 	Run: func(cmd *cobra.Command, args []string) {
@@ -1055,10 +1068,12 @@ Example:
 		shell, _ := cmd.Flags().GetString("shell")
 
 		interactive := cmd.CalledAs() == "shell"
+		command, err := runCommand(command, args, cmd.ArgsLenAtDash(), interactive)
+		if err != nil {
+			log.Fatal(err.Error())
+		}
 		if interactive {
 			command = shell
-		} else if command == "" {
-			log.Fatal("--command is required unless the command is invoked as 'shell'")
 		}
 
 		ec := loadECSCtx(env)

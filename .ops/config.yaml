@@ -57,13 +57,10 @@ werf:
   # Applications/services managed by Werf (must match werf.yaml images)
   services: ["api", "web"]
 
-  # Additional files passed to Werf via `--values` regardless of environment.
-  values_files: [".helm/custom-env-vars.yaml"]
-
-  # Additional paths added to Werf commands with `--values` and
-  # `--secret-values` regardless of environment.
-  values: [".helm/values", ".helm/extra-values"]
-  secrets: [".helm/secrets"]
+  # Files passed to Werf with `--values` and `--secret-values`, in this order.
+  # The README has the other keys.
+  values_files: [".helm/values/{env}.yaml", ".helm/extra-values/{env}.yaml", ".helm/custom-env-vars.yaml"]
+  secrets_files: [".helm/secrets/{env}.yaml"]
 
 # Only required when the active deployment provider is ecs.
 # Per-app deployment config lives in deploy/config.toml (mono-repo: apps/{app}/deploy/config.toml).

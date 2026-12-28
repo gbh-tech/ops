@@ -14,6 +14,7 @@ type kubeConfigCommandOptions struct {
 	ClusterName   string
 	CloudProvider string
 	ResourceGroup string
+	Env           string
 }
 
 var ConfigCommand = &cobra.Command{
@@ -22,16 +23,19 @@ var ConfigCommand = &cobra.Command{
 	Run: func(cmd *cobra.Command, args []string) {
 		config := config.LoadConfig()
 		opts := kubeConfigCommandFlags(cmd)
+		if opts.Env == "" {
+			opts.Env = config.Env
+		}
 
 		if opts.ClusterName == "" {
-			opts.ClusterName = config.K8s.ClusterNamePrefix + config.Env
+			opts.ClusterName = config.K8s.ClusterFor(opts.Env)
 		}
 
 		switch config.CloudProvider() {
 		case "aws":
-			aws.EKSLogin(opts.ClusterName, config.AWS.Region)
+			aws.EKSLogin(opts.ClusterName, config.AWS.Region, config.K8s.ContextFor(opts.Env))
 		case "azure":
-			azure.AKSLogin(opts.ClusterName, opts.ResourceGroup)
+			azure.AKSLogin(config.Azure, opts.ClusterName, opts.ResourceGroup, config.K8s.ContextFor(opts.Env))
 		default:
 			log.Fatal(
 				"Current cloud provider is not yet supported by Op.",
@@ -51,10 +55,12 @@ var ConfigCommand = &cobra.Command{
 func kubeConfigCommandFlags(cmd *cobra.Command) kubeConfigCommandOptions {
 	name, _ := cmd.Flags().GetString("cluster-name")
 	resourceGroup, _ := cmd.Flags().GetString("resource-group")
+	env, _ := cmd.Flags().GetString("env")
 
 	return kubeConfigCommandOptions{
 		ClusterName:   name,
 		ResourceGroup: resourceGroup,
+		Env:           env,
 	}
 }
 
@@ -70,6 +76,7 @@ func init() {
 		"resource-group",
 		"r",
 		"",
-		"Azure resource group of the cluster (defaults to AZURE_RESOURCE_GROUP)",
+		"Azure resource group of the cluster (defaults to AZURE_RESOURCE_GROUP, then azure.resource_group)",
 	)
+	ConfigCommand.Flags().StringP("env", "e", "", "Environment of the cluster (defaults to env in config)")
 }

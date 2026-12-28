@@ -24,3 +24,13 @@ func RequiredFileExists(file string) {
 		log.Fatal("A required file for this command does not exist.", "file", file)
 	}
 }
+
+// IsTerminal reports whether f is a character device, such as an interactive
+// terminal. A pipe, a file, and a command substitution are not.
+func IsTerminal(f *os.File) bool {
+	info, err := f.Stat()
+	if err != nil {
+		return false
+	}
+	return info.Mode()&os.ModeCharDevice != 0
+}

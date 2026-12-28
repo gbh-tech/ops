@@ -215,8 +215,8 @@ Read them at the tag of the version that the repository installs, for example
 
 ### `kube-config`
 
-The cluster name defaults to `k8s.cluster_name_prefix` plus the default
-environment of the config.
+The cluster is `k8s.cluster_name`, or `k8s.cluster_name_prefix` plus the
+environment (`--env`, or `env` of the config).
 
 ```bash
 # Configure kubectl context for AWS EKS
@@ -226,29 +226,31 @@ ops kube-config
 ops kube-config --cluster-name gbh-production
 
 # Configure kubectl context for Azure AKS (the config must select azure)
+ops kube-config --env stage
 ops kube-config --provider azure --cluster-name gbh-staging --resource-group gbh-rg
 ```
 
-The AKS login needs the Azure CLI (`az`) with an active session, the `azure:`
-section in `.ops/config.yaml`, and the `AZURE_SUBSCRIPTION_ID` environment
-variable. The command does not select the subscription: `az` uses its active
-subscription. Run `az account set --subscription "$AZURE_SUBSCRIPTION_ID"`
-first, or the command can get a cluster with the same name from another
-subscription. With the `aws` provider the command runs the EKS login and does not
-read `--resource-group`.
+The AKS login needs the Azure CLI (`az`) with an active session and the `azure:`
+section in `.ops/config.yaml`. It always fetches the credentials, replaces a
+kube config entry with the same name, and selects it.
 
-- Without `--resource-group`, the command looks for a kube config context whose
-  name contains the cluster name. If one exists, the command selects it and
-  does not read `AZURE_RESOURCE_GROUP`, also when that context belongs to a
-  cluster in another resource group. If none exists, the group comes from
-  `AZURE_RESOURCE_GROUP`.
-- With `--resource-group`, the command always fetches the credentials and
-  replaces a kube config entry with the same cluster name. Use the flag to be
-  sure that the context is the cluster of that group.
+```yaml
+azure:
+  location: eastus
+  resource_group: example-rg
+  subscription_id: 00000000-0000-0000-0000-000000000000
+```
+
+- The resource group is `--resource-group`, then `AZURE_RESOURCE_GROUP`, then
+  `azure.resource_group`.
+- The subscription is `AZURE_SUBSCRIPTION_ID`, then `azure.subscription_id`. ops
+  does not change the active subscription of `az`.
+- The command writes the context `k8s.context`, or the cluster name.
 
 ### `registry-login`
 
-Only ECR is supported.
+Supports ECR and Azure Container Registry. For Azure, set `registry.url` to
+`<name>.azurecr.io`.
 
 ```bash
 # Login to the registry derived from the config
@@ -256,6 +258,9 @@ ops registry-login
 
 # Login to an explicit registry URL
 ops registry-login --url 123456789012.dkr.ecr.us-east-1.amazonaws.com
+
+# Login to the registry of an environment (aws.accounts without registry.account_id)
+ops registry-login --env stage
 ```
 
 The login token comes from the region `aws.region` of the config. An explicit
@@ -278,17 +283,67 @@ ops render --env staging
 
 # werf only: remove the release of an environment ("werf dismiss")
 ops destroy --env staging
+
+# werf only: show what a deployment would change; builds and pushes the images
+ops plan --env staging
+
+# werf v3 only: build and roll out some images of werf.yaml
+ops deploy --env staging --service api --service worker
 ```
 
-`--app`, `--tag`, `--skip-migrations` and `--app-config` apply to the ecs
-backend only, and `--repo` to the werf backend only. A flag that the active
+`--app`, `--skip-migrations` and `--app-config` apply to the ecs backend only,
+and `--repo` and `--service` to the werf backend only. A flag that the active
 backend does not use stops the command. An empty `--env` value also stops
 `ops deploy`, `ops render` (werf) and `ops destroy`: these commands do not use
 the default environment of the config.
 
 `ops deploy werf --command <command>` stays for the other werf commands
-(`build`, `export`, `plan`, `secrets`). An unknown command now stops with an
+(`build` and `export`; `export` needs `--tag`). An unknown command stops with an
 error.
+
+#### werf backend
+
+```yaml
+project: example           # the namespace is <project>-<env>
+registry:
+  url: example.azurecr.io
+k8s:
+  cluster_name: example    # accepts {env}
+  context: example         # accepts {env}; ops passes it as --kube-context
+werf:
+  version: 3               # stop with another major version of werf
+  repo: "{registry}/{env}" # default "{registry}/{env}/{project}"
+  atomic: true             # roll back a release that fails
+  values_files: [".helm/values/{env}.yaml", ".helm/env-vars.yaml"]
+  secrets_files: [".helm/secrets/{env}.yaml"]
+  env_files:               # written before a build
+    - path: apps/web/.env
+      configmap: web
+```
+
+- A missing entry of `values_files` or `secrets_files` stops the command, and so
+  does a missing `werf.values` or `werf.secrets` path with `{env}`. ops skips a
+  missing path without `{env}`.
+- Use `{env}` in at least one entry: without it, ops cannot detect a wrong `--env`.
+- `werf.values` and `werf.secrets` accept a directory per environment, such as
+  `.helm/values/{env}`. A directory without `{env}` stops the command.
+- Without `k8s.context`, werf uses the current context of the machine.
+- `--service` limits the images, and werf still applies the full chart. The chart
+  must supply an image for the other services, for example the running one.
+- `--tag` adds the tag `<image>-<tag>` to each image.
+- ops passes `--dev` to werf, so a deployment includes uncommitted changes.
+
+### `restart` and `logs`
+
+On the werf backend, `--app` is a Kubernetes Deployment in the namespace
+`<project>-<env>`. `ops logs` prints one of its pods. `ops restart` has no ecs
+backend.
+
+```bash
+ops logs --env stage --app worker --since 30m
+ops restart --env stage --app worker
+ops restart --env stage --all
+```
 
 ### `ecs`
 
@@ -486,7 +541,7 @@ secrets = ["DATABASE_URL", "API_TOKEN"]
 #### Secret provider
 
 The `secrets:` section of `.ops/config.yaml` selects where `ops secrets export`
-reads the values from. It does not change a deploy: an ECS task always gets
+and `ops local` read the values from. It does not change a deploy: an ECS task always gets
 its secrets from AWS Secrets Manager, and `ops secrets list` always shows the
 Secrets Manager references.
 
@@ -520,6 +575,44 @@ With `1password`, `secret` is the title of an item in the same vault, and
 `key` is the label of a field. A `secret` with a full `arn:` value stops the
 command, because only AWS Secrets Manager can read it.
 
+#### Personal secret
+
+A developer can keep the values that differ from those of the team in a
+personal secret, for example a private API key. `secrets.personal.name` turns
+it on:
+
+```yaml
+secrets:
+  personal:
+    name: personal/{user}   # {user} is the IAM user name of the AWS credentials
+```
+
+- The `ops local` commands read the personal secret after the secrets of the
+  units. No other command and no deploy reads it.
+- The value of the secret is a JSON object. Each key is a variable name, and
+  each value is a string.
+- `ops local env` adds each key to its output, and a key replaces a value of
+  the same name.
+- `ops local deploy` and `ops local run` replace the value of a secret that a
+  unit declares. They ignore each other key, because the Compose file has a
+  variable only for a declared secret.
+- The personal secret is optional: a developer without one gets the values of
+  the team. Each other error of the read stops the command, for example an
+  access error.
+- For AWS credentials that do not belong to an IAM user, such as an assumed
+  role, ops skips the personal secret and prints a warning. Set
+  `OPS_PERSONAL_SECRET` to the name or the ARN of the secret. The variable
+  replaces `secrets.personal.name`; it has no effect when the config does not
+  set that key.
+- The personal secret needs the `aws` provider. With `provider: 1password`,
+  `secrets.personal` stops the command.
+- ops makes no call for the personal secret when the config does not set it.
+- Give each developer access to their secret only. With the name above, an
+  IAM policy can use `personal/${aws:username}` in the resource, with
+  `-??????` for the suffix that Secrets Manager adds to the ARN of a secret.
+  If the command stops with an access error for a developer who has no
+  personal secret, also allow the name without the suffix.
+
 The two commands need the `ecs` deployment backend on AWS in the ops config,
 because they read `deploy/config.toml`.
 
@@ -551,6 +644,12 @@ ops local logs --follow public-api
 
 # Run a one-off command in a new container of a unit
 ops local run public-api -- npm run migrate
+
+# Without Docker: load the values of a unit into the current shell
+eval "$(ops local env public-api)"
+
+# Without Docker: run a command on this machine with the values of a unit
+ops local env public-api -- npm run dev
 
 # Remove the containers and the network; --volumes also removes the data
 ops local destroy
@@ -611,6 +710,59 @@ local:
   the containers by the project name.
 - `ops catalog` lists `local` in the environments of a unit that has the
   section. A workflow that runs a job for each environment must skip it.
+
+#### Existing Compose file
+
+```yaml
+local:
+  project: example           # keep the name in use, or Compose creates new volumes
+  compose_file: compose.yml
+```
+
+`ops local` runs the file as it is. It reads no `deploy/config.toml` and no
+secret, and does not accept `--dev`.
+
+#### `local env`
+
+`ops local env` gives the values of the local environment to a process that
+runs on this machine without Docker. It needs no Docker and no `Dockerfile`,
+and it writes no file.
+
+```bash
+# Print "export NAME='value'" lines, to load with eval
+eval "$(ops local env public-api)"
+
+# Run a command with the values; the exit code is that of the command
+ops local env public-api -- npm run dev
+
+# The secrets of all the units, without the environment values
+eval "$(ops local env)"
+```
+
+- With a unit, the values are the `environment` of the `[global]` and
+  `[local]` sections, then the secrets of the `[local]` section, then the
+  [personal secret](#personal-secret). A later value replaces an earlier value
+  of the same name.
+- The unit is the `name` of the app or the name of its directory.
+- Run the command from the repository root, as each ops command. The command
+  after `--` starts in that directory.
+- Without a unit, the values are the secrets of all the units and the personal
+  secret. The environment values are not part of the result, because they
+  differ between units. Two units that read one variable from different
+  secrets stop the command. In single-repo mode the repository has one unit,
+  and the command gives all its values.
+- On an error the command prints nothing on stdout and starts no command, so
+  `eval` never loads a partial set of variables. When stdout is a terminal the
+  command prints the variable names only.
+- In a script, use the form below. `eval` of an empty text has the exit status
+  0, so the first form hides a failure from the script.
+- The values of `[local.environment]` are those of the containers. A host name
+  of a dependency, such as `postgres`, resolves in the Compose network and not
+  on this machine.
+
+```sh
+exports="$(ops local env public-api)" && eval "$exports"
+```
 
 ### Global flags
 

@@ -2,6 +2,7 @@ package deploy
 
 import (
 	"ops/pkg/config"
+	"ops/pkg/werf"
 
 	"charm.land/log/v2"
 	"github.com/spf13/cobra"
@@ -26,7 +27,7 @@ var DestroyCommand = &cobra.Command{
 
 		switch backend := cfg.DeploymentProvider(); backend {
 		case "werf":
-			runWerf(cfg, "dismiss", env, "")
+			runWerf(cfg, werf.Options{Command: "dismiss", Env: env})
 		default:
 			log.Fatal(
 				"ops destroy supports the werf backend only; ops deploy updates an ECS service that exists and does not create it",
