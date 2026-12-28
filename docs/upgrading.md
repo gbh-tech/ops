@@ -41,9 +41,11 @@ Do not deploy as a part of the upgrade unless the user asks for a deployment.
 ## Removed commands
 
 Version 2.0 removed these forms. Version 1.23.0 has each of them and its
-replacement, and prints a deprecation notice on stderr for the old form. To
-upgrade from a version before 1.23.0, change the version to 1.23.0 first,
-replace each form, and then change the version to 2.x.
+replacement. It prints a deprecation notice on stderr for each old form, except
+`ops secrets --root encrypt` and `ops secrets --root decrypt`: it accepts these
+two without a notice, so search for them. To upgrade from a version before
+1.23.0, change the version to 1.23.0 first, replace each form, and then change
+the version to 2.x.
 
 | Removed form | Replacement |
 | --------------- | ----------- |
