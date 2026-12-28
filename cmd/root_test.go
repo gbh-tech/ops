@@ -3,8 +3,6 @@ package cmd
 import (
 	"fmt"
 	"os"
-	"slices"
-	"sort"
 	"strings"
 	"testing"
 
@@ -93,18 +91,6 @@ func findChild(parent *cobra.Command, name string) *cobra.Command {
 	return nil
 }
 
-func localFlagNames(cmd *cobra.Command) []string {
-	names := []string{}
-	cmd.LocalFlags().VisitAll(func(f *pflag.Flag) {
-		names = append(names, f.Name+"/"+f.Shorthand)
-	})
-	cmd.InheritedFlags().VisitAll(func(f *pflag.Flag) {
-		names = append(names, f.Name+"/"+f.Shorthand)
-	})
-	sort.Strings(names)
-	return names
-}
-
 // Every command must merge its own flags with the inherited ones without a
 // panic. Cobra panics at the first --help or execution otherwise.
 func TestFlagSetsMerge(t *testing.T) {
@@ -135,59 +121,56 @@ func TestCommandGroupsAreRegistered(t *testing.T) {
 	}
 }
 
-// Each "ops ecs" subcommand that moved has a top-level twin with the same
-// aliases and the same flags, and the "ops ecs" form is deprecated.
-func TestMovedEcsCommandsHaveTopLevelTwin(t *testing.T) {
-	ecs := findChild(rootCmd, "ecs")
-	if ecs == nil {
-		t.Fatal("ecs command not found")
-	}
-	// "ops ecs secrets" has a new name in the "ops secrets" group.
-	renamed := map[string][]string{"secrets": {"secrets", "list"}}
+// removedCommands lists the commands that version 2.0 removed. The upgrade
+// guide names them for a reader who upgrades, so the docs test accepts them.
+var removedCommands = []string{"ecs", "env", "tag-cleaner"}
 
-	for _, sub := range ecs.Commands() {
-		name := sub.Name()
-		if path, ok := renamed[name]; ok {
-			target, _, err := rootCmd.Find(path)
-			if err != nil || target.Name() != path[len(path)-1] {
-				t.Errorf("ops ecs %s has no twin at ops %s", name, strings.Join(path, " "))
-				continue
-			}
-			if sub.Deprecated == "" {
-				t.Errorf("ops ecs %s is not deprecated", name)
-			}
-			if target.Deprecated != "" {
-				t.Errorf("ops %s must not be deprecated", strings.Join(path, " "))
-			}
+func TestRemovedCommandsAreAbsent(t *testing.T) {
+	for _, name := range removedCommands {
+		if findChild(rootCmd, name) != nil {
+			t.Errorf("ops %s is in the command tree; version 2.0 removed it", name)
+		}
+	}
+
+	secrets := findChild(rootCmd, "secrets")
+	if secrets == nil {
+		t.Fatal("ops secrets not found")
+	}
+	for _, flag := range []string{"custom", "root"} {
+		if secrets.PersistentFlags().Lookup(flag) != nil {
+			t.Errorf("ops secrets has the persistent flag --%s; version 2.0 removed it from the group", flag)
+		}
+	}
+	for _, name := range []string{"encrypt", "decrypt"} {
+		c := findChild(secrets, name)
+		if c == nil {
+			t.Fatalf("ops secrets %s not found", name)
+		}
+		if c.Flags().Lookup("root") == nil {
+			t.Errorf("ops secrets %s does not declare --root", name)
+		}
+	}
+}
+
+// Each ECS command is at the top level, takes --app and --env, and its help
+// does not name the removed "ops ecs" group.
+func TestEcsCommandsAreAtTopLevel(t *testing.T) {
+	names := []string{
+		"render", "status", "wait", "rollback", "db-migrate", "schedule-run",
+		"run", "cleanup", "logs", "vars", "port-forward", "db-proxy",
+	}
+	for _, name := range names {
+		c := findChild(rootCmd, name)
+		if c == nil {
+			t.Errorf("ops %s not found", name)
 			continue
 		}
-		top := findChild(rootCmd, name)
-		if top == nil {
-			t.Errorf("ops ecs %s has no top-level twin", name)
-			continue
-		}
-		if sub.Deprecated == "" {
-			t.Errorf("ops ecs %s is not deprecated", name)
-		}
-		if top.Deprecated != "" {
-			t.Errorf("ops %s must not be deprecated", name)
-		}
-		if got, want := strings.Join(top.Aliases, ","), strings.Join(sub.Aliases, ","); got != want {
-			t.Errorf("ops %s aliases = %q, want %q", name, got, want)
-		}
-		got, want := localFlagNames(top), localFlagNames(sub)
-		if name == "deploy" {
-			// "ops deploy" has the flags of the ECS deploy and the flags of
-			// the werf backend.
-			for _, f := range want {
-				if !slices.Contains(got, f) {
-					t.Errorf("ops deploy lacks the flag %s of ops ecs deploy", f)
-				}
+		for _, flag := range []string{"app", "env"} {
+			if c.Flags().Lookup(flag) == nil {
+				t.Errorf("ops %s does not declare --%s", name, flag)
 			}
-		} else if strings.Join(got, " ") != strings.Join(want, " ") {
-			t.Errorf("ops %s flags = %v, want %v", name, got, want)
 		}
-		if strings.Contains(top.Long+top.Example, "ops ecs ") {
+		if strings.Contains(c.Long+c.Example, "ops ecs ") {
 			t.Errorf("ops %s help still names \"ops ecs\"", name)
 		}
 	}
