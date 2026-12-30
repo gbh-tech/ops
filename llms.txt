@@ -24,7 +24,7 @@ and its flags. If a file and the help do not agree, the help is correct.
 
 ## Upgrade ops in a repository
 
-- [Upgrade guide](docs/upgrading.md): the procedure to change the ops version of a repository, the replacement of each deprecated command, and the changes that can stop a script
+- [Upgrade guide](docs/upgrading.md): the procedure to change the ops version of a repository, the replacement of each removed command, and the changes that can stop a script
 - [Changelog](CHANGELOG.md): the changes of each release, with the newest release first
 
 ## Change ops

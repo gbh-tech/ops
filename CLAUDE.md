@@ -44,7 +44,7 @@ changesets / commitlint tooling).
   takes an environment declares its own. `Version` is injected at build time
   via ldflags (`-X ops/cmd.Version=...`, see `.goreleaser.yaml`).
 - Each subcommand lives in its own package under `cmd/`:
-  `catalog`, `config`, `deploy`, `drift`, `ecs`, `env`, `git`, `image`,
+  `catalog`, `config`, `deploy`, `drift`, `ecs`, `git`, `image`,
   `kube`, `local`, `registry`, `reviewapp`, `secrets`. Subcommands are
   small — they parse flags and delegate to `pkg/`.
 
@@ -89,7 +89,6 @@ changesets / commitlint tooling).
 - `pkg/werf` — builds Werf CLI invocations. `values.go` selects the files of the
   environment. `envfile.go` writes `werf.env_files`, from ConfigMaps and never
   from a Secret.
-- `pkg/github` — go-github client (used by `git tag-cleaner`).
 - `pkg/drift` — read-only comparison of an environment with a manifest of
   image tags, behind `ops drift`. `Targets` resolves catalog units of kind
   `ecs` and `lambda` from the repository config; `Checker` reads ECS, ECR and
