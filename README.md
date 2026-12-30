@@ -414,7 +414,7 @@ Manages deployments, migrations, and operations for ECS-based services.
 The operation commands are at the top level (`ops render`, `ops status`,
 `ops wait`, `ops rollback`, `ops db-migrate`, `ops schedule-run`, `ops run`,
 `ops shell`, `ops cleanup`, `ops logs`, `ops vars`, `ops port-forward`,
-`ops db-proxy`). Version 2.0 removed the `ops ecs <command>` form: see the
+`ops db-proxy`). Version 1.27.0 removed the `ops ecs <command>` form: see the
 [upgrade guide](docs/upgrading.md) for the replacement of each command.
 The `--app` flag is optional in single-repo mode and required in mono-repo mode
 (`repo_mode: mono` in `.ops/config.yaml`).

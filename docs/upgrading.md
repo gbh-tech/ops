@@ -41,12 +41,13 @@ Do not deploy as a part of the upgrade unless the user asks for a deployment.
 
 ## Removed commands
 
-Version 2.0 removed these forms. Version 1.23.0 has each of them and its
-replacement. It prints a deprecation notice on stderr for each old form, except
-`ops secrets --root encrypt` and `ops secrets --root decrypt`: it accepts these
+Version 1.27.0 removed these forms, although it is a minor version. Versions
+1.23.0 to 1.26.0 have each of them and its replacement. They print a
+deprecation notice on stderr for each old form, except
+`ops secrets --root encrypt` and `ops secrets --root decrypt`: they accept these
 two without a notice, so search for them. To upgrade from a version before
 1.23.0, change the version to 1.23.0 first, replace each form, and then change
-the version to 2.x.
+the version to 1.27.0 or later.
 
 | Removed form | Replacement |
 | --------------- | ----------- |
@@ -65,7 +66,7 @@ The flags of a replacement are the flags of the removed form.
 could not read an environment name from it. Remove the call. `ops config`
 shows `env` with the other settings.
 
-These forms stay in version 2.0, and a shorter form exists on the werf backend:
+These forms stay in version 1.27.0, and a shorter form exists on the werf backend:
 
 | Form | Shorter form |
 | ---- | ------------ |

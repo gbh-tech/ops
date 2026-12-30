@@ -121,14 +121,14 @@ func TestCommandGroupsAreRegistered(t *testing.T) {
 	}
 }
 
-// removedCommands lists the commands that version 2.0 removed. The upgrade
+// removedCommands lists the commands that version 1.27.0 removed. The upgrade
 // guide names them for a reader who upgrades, so the docs test accepts them.
 var removedCommands = []string{"ecs", "env", "tag-cleaner"}
 
 func TestRemovedCommandsAreAbsent(t *testing.T) {
 	for _, name := range removedCommands {
 		if findChild(rootCmd, name) != nil {
-			t.Errorf("ops %s is in the command tree; version 2.0 removed it", name)
+			t.Errorf("ops %s is in the command tree; version 1.27.0 removed it", name)
 		}
 	}
 
@@ -138,7 +138,7 @@ func TestRemovedCommandsAreAbsent(t *testing.T) {
 	}
 	for _, flag := range []string{"custom", "root"} {
 		if secrets.PersistentFlags().Lookup(flag) != nil {
-			t.Errorf("ops secrets has the persistent flag --%s; version 2.0 removed it from the group", flag)
+			t.Errorf("ops secrets has the persistent flag --%s; version 1.27.0 removed it from the group", flag)
 		}
 	}
 	for _, name := range []string{"encrypt", "decrypt"} {

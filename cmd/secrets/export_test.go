@@ -21,7 +21,7 @@ func TestSecretsGroupLayout(t *testing.T) {
 		}
 	}
 
-	// --root is a flag of "encrypt" and "decrypt". Version 2.0 removed it from
+	// --root is a flag of "encrypt" and "decrypt". Version 1.27.0 removed it from
 	// the group, so the form with the flag before the subcommand fails.
 	tests := []struct {
 		argv    []string

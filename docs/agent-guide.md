@@ -158,7 +158,7 @@ exports="$(ops secrets export --app <app> --env <env>)" && eval "$exports"
 
 1. Check a command with `--help` before you write it in a workflow, a Taskfile,
    or a document.
-2. Use the top-level form of a command, for example `ops status`. Version 2.0
+2. Use the top-level form of a command, for example `ops status`. Version 1.27.0
    removed the `ecs` command group.
 3. An ops command that prints a deprecation notice still operates. Replace it
    with the command that the notice names.
