@@ -44,36 +44,42 @@ func ConvertSecrets(cfg config.HelmConfig, command string) error {
 }
 
 // decryptToTemp writes the decrypted files to a private directory outside the
-// repository. The caller must call remove, also after an error.
-func decryptToTemp(ctx context.Context, cfg config.HelmConfig) (files []string, remove func() error, err error) {
+// repository. secrets has the values, to hide them in the output of helm. The
+// caller must call remove, also after an error.
+func decryptToTemp(ctx context.Context, cfg config.HelmConfig) (files, secrets []string, remove func() error, err error) {
 	remove = func() error { return nil }
 	if len(cfg.SecretsFiles) == 0 {
-		return nil, remove, nil
+		return nil, nil, remove, nil
 	}
 	dir, err := os.MkdirTemp("", "ops-helm-")
 	if err != nil {
-		return nil, remove, err
+		return nil, nil, remove, err
 	}
 	remove = func() error { return os.RemoveAll(dir) }
 
 	for i, file := range cfg.SecretsFiles {
 		if err := ctx.Err(); err != nil {
-			return nil, remove, err
+			return nil, nil, remove, err
 		}
-		values, err := decrypt(cfg.SecretsFormat, file)
+		values, err := decrypt(ctx, cfg.SecretsFormat, file)
 		if err != nil {
-			return nil, remove, err
+			return nil, nil, remove, err
 		}
+		found, err := secretStrings(values)
+		if err != nil {
+			return nil, nil, remove, fmt.Errorf("%s: %w", file, err)
+		}
+		secrets = append(secrets, found...)
 		path := filepath.Join(dir, fmt.Sprintf("%d-%s", i, filepath.Base(file)))
 		if err := os.WriteFile(path, values, 0o600); err != nil {
-			return nil, remove, err
+			return nil, nil, remove, err
 		}
 		files = append(files, path)
 	}
-	return files, remove, nil
+	return files, secrets, remove, nil
 }
 
-func decrypt(format, file string) ([]byte, error) {
+func decrypt(ctx context.Context, format, file string) ([]byte, error) {
 	content, err := os.ReadFile(file)
 	if err != nil {
 		return nil, err
@@ -82,9 +88,9 @@ func decrypt(format, file string) ([]byte, error) {
 		return nil, err
 	}
 	if format == config.HelmSecretsSOPS {
-		return output("sops", "decrypt", file)
+		return output(ctx, "sops", "decrypt", file)
 	}
-	return werf.DecryptValues(file)
+	return werf.DecryptValues(ctx, file)
 }
 
 // checkFormat stops before a tool reads a file of the other format.

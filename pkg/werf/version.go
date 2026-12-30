@@ -1,6 +1,7 @@
 package werf
 
 import (
+	"context"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -19,7 +20,7 @@ func parseMajor(out string) (int, error) {
 }
 
 func installedMajor() (int, error) {
-	out, err := output("version")
+	out, err := output(context.Background(), "version")
 	if err != nil {
 		return 0, err
 	}

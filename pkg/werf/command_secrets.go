@@ -1,6 +1,7 @@
 package werf
 
 import (
+	"context"
 	"ops/pkg/config"
 	"ops/pkg/utils"
 
@@ -48,6 +49,6 @@ func CommandWithSecrets(cfg config.WerfConfig, options *CommandSecretsOptions) {
 }
 
 // DecryptValues returns the decrypted content of a file and does not change it.
-func DecryptValues(file string) ([]byte, error) {
-	return output("helm", "secret", "values", "decrypt", file)
+func DecryptValues(ctx context.Context, file string) ([]byte, error) {
+	return output(ctx, "helm", "secret", "values", "decrypt", file)
 }

@@ -2,6 +2,7 @@ package werf
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -23,7 +24,7 @@ func writeEnvFiles(cfg config.WerfConfig, env string) error {
 		return err
 	}
 	log.Info("Rendering the chart for werf.env_files", "env", env)
-	manifests, err := output(args...)
+	manifests, err := output(context.Background(), args...)
 	if err != nil {
 		return err
 	}

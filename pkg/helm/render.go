@@ -11,7 +11,10 @@ import (
 
 const hiddenValue = "(hidden)"
 
-var documentRe = regexp.MustCompile(`(?m)^---`)
+var (
+	documentRe = regexp.MustCompile(`(?m)^---`)
+	sourceRe   = regexp.MustCompile(`(?m)^# Source: .*\n`)
+)
 
 // hideSecretData replaces the values of each Secret. The other documents stay
 // as helm printed them.
@@ -32,64 +35,62 @@ func hideSecretData(manifests []byte) ([]byte, error) {
 			// The error of the parser can have a part of a value.
 			return nil, errors.New("the chart rendered a document that is not valid YAML; ops cannot hide its secrets")
 		}
-		if !hide(&node) {
+		// Decode resolves the aliases and the merge keys, which can hold values.
+		var object any
+		if node.Kind != 0 {
+			if err := node.Decode(&object); err != nil {
+				// Helm accepts a duplicate key, and Decode does not.
+				if bytes.Contains(document, []byte("Secret")) {
+					return nil, errors.New("the chart rendered a document that ops cannot decode; ops cannot hide its secrets")
+				}
+				out.Write(document)
+				continue
+			}
+		}
+		if !hide(object, false) {
 			out.Write(document)
 			continue
 		}
-		hidden, err := yaml.Marshal(&node)
+		hidden, err := yaml.Marshal(object)
 		if err != nil {
 			return nil, fmt.Errorf("writing a Secret: %w", err)
 		}
 		out.WriteString("---\n")
+		out.Write(sourceRe.Find(document))
 		out.Write(hidden)
 	}
 	return out.Bytes(), nil
 }
 
-// hide reports whether it changed the node. It also reads the items of a List.
-func hide(node *yaml.Node) bool {
-	if node.Kind == yaml.DocumentNode || node.Kind == yaml.SequenceNode {
-		changed := false
-		for _, child := range node.Content {
-			changed = hide(child) || changed
-		}
-		return changed
-	}
-	if items := field(node, "items"); items != nil && hide(items) {
-		return true
-	}
-	if kind := field(node, "kind"); kind == nil || kind.Value != "Secret" {
+// hide reports whether the object is a Secret, or a list that has one. The
+// items of a SecretList can omit their kind, so isSecret comes from the list.
+func hide(object any, isSecret bool) bool {
+	fields, ok := object.(map[string]any)
+	if !ok {
 		return false
 	}
-	for i := 0; i+1 < len(node.Content); i += 2 {
-		if name := node.Content[i].Value; name != "data" && name != "stringData" {
+	found := false
+	if items, ok := fields["items"].([]any); ok {
+		for _, item := range items {
+			found = hide(item, fields["kind"] == "SecretList") || found
+		}
+	}
+	if fields["kind"] != "Secret" && !isSecret {
+		return found
+	}
+	for _, name := range []string{"data", "stringData"} {
+		value, ok := fields[name]
+		if !ok {
 			continue
 		}
-		values := node.Content[i+1]
-		if values.Kind != yaml.MappingNode {
-			// For example an alias of another field.
-			node.Content[i+1] = hiddenNode()
+		values, ok := value.(map[string]any)
+		if !ok {
+			fields[name] = hiddenValue
 			continue
 		}
-		for j := 1; j < len(values.Content); j += 2 {
-			values.Content[j] = hiddenNode()
+		for key := range values {
+			values[key] = hiddenValue
 		}
 	}
 	return true
-}
-
-func hiddenNode() *yaml.Node {
-	return &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: hiddenValue}
-}
-
-func field(node *yaml.Node, name string) *yaml.Node {
-	if node.Kind != yaml.MappingNode {
-		return nil
-	}
-	for i := 0; i+1 < len(node.Content); i += 2 {
-		if node.Content[i].Value == name {
-			return node.Content[i+1]
-		}
-	}
-	return nil
 }

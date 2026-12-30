@@ -11,6 +11,7 @@ import (
 	"os/exec"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"ops/pkg/config"
 
@@ -37,9 +38,11 @@ func args(cfg config.HelmConfig, o Options, files []string, major int) ([]string
 	case Plan:
 		// The server dry run lets a chart read the objects of the cluster, for
 		// example a password that it generates one time only.
-		out = []string{"diff", "upgrade", cfg.Release, cfg.Chart, "--allow-unreleased", "--three-way-merge", "--dry-run=server"}
+		out = []string{"diff", "upgrade", cfg.Release, cfg.Chart, "--reset-values", "--allow-unreleased", "--three-way-merge", "--dry-run=server"}
 	case Deploy:
-		out = []string{"upgrade", cfg.Release, cfg.Chart, "--install", "--create-namespace"}
+		// Without --reset-values, helm uses the values of the last release when
+		// the values files are empty.
+		out = []string{"upgrade", cfg.Release, cfg.Chart, "--reset-values", "--install", "--create-namespace"}
 		if cfg.Atomic && major >= 4 {
 			out = append(out, "--rollback-on-failure")
 		} else if cfg.Atomic {
@@ -97,31 +100,34 @@ func Run(cfg config.HelmConfig, o Options) (err error) {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP)
 	defer stop()
 
-	secrets, remove, err := decryptToTemp(ctx, cfg)
+	files, secrets, remove, err := decryptToTemp(ctx, cfg)
 	defer func() { err = errors.Join(err, remove()) }()
 	if err != nil {
 		return err
 	}
-	argv, err := args(cfg, o, append(append([]string{}, cfg.ValuesFiles...), secrets...), major)
+	argv, err := args(cfg, o, append(append([]string{}, cfg.ValuesFiles...), files...), major)
 	if err != nil {
 		return err
 	}
-	return execHelm(ctx, argv, o.Command == Render)
+	return execHelm(ctx, argv, secrets, o.Command == Render)
 }
 
-func execHelm(ctx context.Context, argv []string, hideSecrets bool) error {
+func execHelm(ctx context.Context, argv, secrets []string, hideSecrets bool) error {
 	log.Info("Helm command", "cmd", append([]string{"helm"}, argv...))
 	cmd := exec.CommandContext(ctx, "helm", argv...)
 	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
 	cmd.Stdin = os.Stdin
-	cmd.Stderr = os.Stderr
+	// An error of a template can have the value that it could not parse.
+	stderr := &redactWriter{w: os.Stderr, secrets: secrets}
+	cmd.Stderr = stderr
 
 	var manifests bytes.Buffer
 	cmd.Stdout = os.Stdout
 	if hideSecrets {
 		cmd.Stdout = &manifests
 	}
-	if err := cmd.Run(); err != nil {
+	err := errors.Join(cmd.Run(), stderr.Flush())
+	if err != nil {
 		return fmt.Errorf("helm %s: %w", argv[0], err)
 	}
 	if !hideSecrets {
@@ -145,9 +151,10 @@ func checkFiles(files []string) error {
 }
 
 // output does not print stdout, which can have secret values.
-func output(name string, argv ...string) ([]byte, error) {
+func output(ctx context.Context, name string, argv ...string) ([]byte, error) {
 	var stdout, stderr bytes.Buffer
-	cmd := exec.Command(name, argv...)
+	cmd := exec.CommandContext(ctx, name, argv...)
+	cmd.WaitDelay = 5 * time.Second
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {

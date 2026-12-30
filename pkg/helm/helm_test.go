@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"ops/pkg/config"
 )
@@ -27,11 +28,11 @@ func TestArgs(t *testing.T) {
 		major   int
 		want    string
 	}{
-		{"plan", public, Plan, 4, "diff upgrade web grafana --allow-unreleased --three-way-merge --dry-run=server --namespace tools --kube-context ctx" + source},
-		{"deploy with helm 4", public, Deploy, 4, "upgrade web grafana --install --create-namespace --rollback-on-failure --namespace tools --kube-context ctx" + source},
-		{"deploy with helm 3", public, Deploy, 3, "upgrade web grafana --install --create-namespace --atomic --namespace tools --kube-context ctx" + source},
+		{"plan", public, Plan, 4, "diff upgrade web grafana --reset-values --allow-unreleased --three-way-merge --dry-run=server --namespace tools --kube-context ctx" + source},
+		{"deploy with helm 4", public, Deploy, 4, "upgrade web grafana --reset-values --install --create-namespace --rollback-on-failure --namespace tools --kube-context ctx" + source},
+		{"deploy with helm 3", public, Deploy, 3, "upgrade web grafana --reset-values --install --create-namespace --atomic --namespace tools --kube-context ctx" + source},
 		{"render", public, Render, 4, "template web grafana --namespace tools" + source},
-		{"local chart", local, Deploy, 4, "upgrade web ./chart --install --create-namespace --namespace tools --kube-context ctx --values a.yaml --values b.yaml"},
+		{"local chart", local, Deploy, 4, "upgrade web ./chart --reset-values --install --create-namespace --namespace tools --kube-context ctx --values a.yaml --values b.yaml"},
 	} {
 		got, err := args(tt.cfg, Options{Command: tt.command, Context: "ctx"}, []string{"a.yaml", "b.yaml"}, tt.major)
 		if err != nil || strings.Join(got, " ") != tt.want {
@@ -91,6 +92,13 @@ items:
 ---
 kind: Secret
 data: "czNjcmV0"
+---
+kind: Secret
+<<: {stringData: {four: s3cret}}
+---
+kind: SecretList
+items:
+  - stringData: {five: s3cret}
 `
 	out, err := hideSecretData([]byte(in))
 	if err != nil {
@@ -103,8 +111,8 @@ data: "czNjcmV0"
 	if strings.Contains(got, "s3cret") || strings.Contains(got, "czNjcmV0") {
 		t.Errorf("a secret value is in the output:\n%s", got)
 	}
-	if strings.Count(got, hiddenValue) != 4 || !strings.Contains(got, "name: web") {
-		t.Errorf("want 4 hidden values and the metadata:\n%s", got)
+	if strings.Count(got, hiddenValue) != 6 || !strings.Contains(got, "name: web") {
+		t.Errorf("want 6 hidden values and the metadata:\n%s", got)
 	}
 
 	if out, err := hideSecretData([]byte("kind: Secret\ndata: {a: s3cret\n")); err == nil || strings.Contains(err.Error(), "s3cret") {
@@ -153,7 +161,7 @@ func TestDecryptToTemp(t *testing.T) {
 	fakeTool(t, "sops", `echo "password: plain"`)
 
 	cfg := config.HelmConfig{SecretsFormat: "sops", SecretsFiles: []string{"stage.yaml"}}
-	files, remove, err := decryptToTemp(context.Background(), cfg)
+	files, _, remove, err := decryptToTemp(context.Background(), cfg)
 	if err != nil || len(files) != 1 {
 		t.Fatalf("decryptToTemp = %v, %v", files, err)
 	}
@@ -205,5 +213,74 @@ func TestRunStopsOnAMissingFile(t *testing.T) {
 	}
 	if err := Run(cfg, Options{Command: Render}); err == nil || !strings.Contains(err.Error(), "values/typo.yaml") {
 		t.Errorf("error = %v, want one that names the file", err)
+	}
+}
+
+// Helm accepts a duplicate key. Only a Secret must be decoded to be hidden.
+func TestHideSecretDataWithADuplicateKey(t *testing.T) {
+	t.Parallel()
+
+	in := "kind: ConfigMap\ndata: {a: b}\ndata: {a: c}\n"
+	if out, err := hideSecretData([]byte(in)); err != nil || string(out) != in {
+		t.Errorf("ConfigMap = %q, %v; want no change", out, err)
+	}
+	in = "kind: Secret\ndata: {a: s3cret}\ndata: {a: s3cret}\n"
+	if out, err := hideSecretData([]byte(in)); err == nil {
+		t.Errorf("Secret = %q; want an error", out)
+	}
+}
+
+func TestRedactWriter(t *testing.T) {
+	t.Parallel()
+
+	secrets, err := secretStrings([]byte("a: {b: ['tok\"en-{{', true]}\nkey: |\n  first-line\n  second-line\nport: 443\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out strings.Builder
+	w := &redactWriter{w: &out, secrets: secrets}
+	for _, part := range []string{
+		"port 443 is true\n",
+		`cannot parse template "tok\"e`, `n-{{": unclosed action` + "\n",
+		"raw tok\"en-{{\n",
+		"base64 dG9rImVuLXt7\n",
+		"one line second-line\n",
+		"last",
+	} {
+		if n, err := w.Write([]byte(part)); err != nil || n != len(part) {
+			t.Fatalf("Write = %d, %v", n, err)
+		}
+	}
+	if err := w.Flush(); err != nil {
+		t.Fatal(err)
+	}
+	want := "port 443 is true\n" + strings.Repeat(hiddenLine, 4) + "last"
+	if out.String() != want {
+		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
+	}
+
+	if _, err := secretStrings([]byte("a: {s3cret\n")); err == nil || strings.Contains(err.Error(), "s3cret") {
+		t.Errorf("error = %v, want one without the value", err)
+	}
+}
+
+// A stop signal must also stop a decryption that waits for a key service.
+func TestDecryptStopsWithTheContext(t *testing.T) {
+	t.Setenv("TMPDIR", t.TempDir())
+	t.Chdir(t.TempDir())
+	if err := os.WriteFile("stage.yaml", []byte("sops: {mac: x}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	fakeTool(t, "sops", "exec sleep 30")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 200*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, _, remove, err := decryptToTemp(ctx, config.HelmConfig{SecretsFormat: "sops", SecretsFiles: []string{"stage.yaml"}})
+	if err == nil || time.Since(start) > 10*time.Second {
+		t.Errorf("decryptToTemp = %v after %v, want a fast error", err, time.Since(start))
+	}
+	if err := remove(); err != nil {
+		t.Error(err)
 	}
 }

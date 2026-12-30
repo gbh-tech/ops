@@ -1,6 +1,7 @@
 package helm
 
 import (
+	"context"
 	"fmt"
 	"regexp"
 	"slices"
@@ -32,7 +33,7 @@ func parseVersion(out string) ([]int, error) {
 }
 
 func installedMajor() (int, error) {
-	out, err := output("helm", "version", "--short")
+	out, err := output(context.Background(), "helm", "version", "--short")
 	if err != nil {
 		return 0, err
 	}
@@ -44,7 +45,7 @@ func installedMajor() (int, error) {
 }
 
 func checkDiffPlugin() error {
-	out, err := output("helm", "diff", "version")
+	out, err := output(context.Background(), "helm", "diff", "version")
 	if err != nil {
 		return fmt.Errorf("ops plan needs the plugin helm-diff (%s): %w", diffInstallURL, err)
 	}
