@@ -33,7 +33,7 @@ func RegisterGlobalFlags(cmd *cobra.Command) {
 	cmd.PersistentFlags().String(
 		"deployment",
 		"",
-		"Active deployment tool (ecs|werf); overrides deployment in config",
+		"Active deployment tool (ecs|werf|helm); overrides deployment in config",
 	)
 	cmd.PersistentFlags().StringP(
 		"app-config",
@@ -139,6 +139,19 @@ account, the ARNs and the registry URL of that environment.`,
 			rows = append(rows,
 				[]string{"werf.services", utils.JoinOrDash(cfg.Werf.Services)},
 				[]string{"werf.repo", utils.OrDash(cfg.WerfRepo(env))},
+				[]string{"k8s.context", utils.OrDash(cfg.K8s.ContextFor(env))},
+			)
+		case "helm":
+			h := cfg.HelmFor(env)
+			rows = append(rows,
+				[]string{"helm.repository", utils.OrDash(h.Repository)},
+				[]string{"helm.chart", utils.OrDash(h.Chart)},
+				[]string{"helm.version", utils.OrDash(h.Version)},
+				[]string{"helm.release", utils.OrDash(h.Release)},
+				[]string{"helm.namespace", utils.OrDash(h.Namespace)},
+				[]string{"helm.values_files", utils.JoinOrDash(h.ValuesFiles)},
+				[]string{"helm.secrets_files", utils.JoinOrDash(h.SecretsFiles)},
+				[]string{"helm.secrets_format", h.SecretsFormat},
 				[]string{"k8s.context", utils.OrDash(cfg.K8s.ContextFor(env))},
 			)
 		}

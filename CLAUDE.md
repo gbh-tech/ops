@@ -52,7 +52,7 @@ changesets / commitlint tooling).
 - `config.LoadConfig()` reads `.ops/config.yaml` (or `.yml`, or `.toml`;
   YAML wins when both exist) via Viper (env prefix `OPS`,
   AutomaticEnv on). The loaded `OpsConfig` struct fans out to per-area configs
-  (`AWSConfig`, `AzureConfig`, `K8sConfig`, `ECSConfig`, `WerfConfig`,
+  (`AWSConfig`, `AzureConfig`, `K8sConfig`, `ECSConfig`, `WerfConfig`, `HelmConfig`,
   `RegistryConfig`, etc.).
 - `LoadConfig` also seeds `AWS_PROFILE` / `AWS_REGION` defaults so downstream
   shell-outs (aws, werf, kubectl) inherit them, and runs `Check*` validators
@@ -60,8 +60,8 @@ changesets / commitlint tooling).
 - The repo's own `.ops/config.yaml` is checked in and doubles as the example
   config; Werf/Helm values live under `.helm/`.
 - **Provider dispatch pattern**: cloud (`aws`/`azure`) and deployment
-  (`ecs`/`werf`) providers are inferred from which provider blocks
-  are defined in the config (`aws:`, `azure:`, `ecs:`, `werf:`). The values
+  (`ecs`/`werf`/`helm`) providers are inferred from which provider blocks
+  are defined in the config (`aws:`, `azure:`, `ecs:`, `werf:`, `helm:`). The values
   `gcp` and `ansible` are accepted and have no implementation. When
   multiple blocks coexist, the active provider is chosen by the top-level
   `provider:` / `deployment:` keys in the config or by the persistent
@@ -82,6 +82,10 @@ changesets / commitlint tooling).
 - `pkg/aws` — ECR login, EKS kubeconfig fetch (shells out to `aws`).
 - `pkg/azure` — ACR login, AKS kubeconfig fetch (shells out to `az`).
 - `pkg/k8s` — kubeconfig assembly and auth helpers; consumed by `cmd/kube`.
+- `pkg/helm` — builds Helm CLI invocations for one release of a public chart or
+  of a chart in the repository. `secrets.go` decrypts `helm.secrets_files`
+  (werf or SOPS) to a temporary directory: a value never goes in an argument or
+  a log. `render.go` hides the values of each Secret.
 - `pkg/werf` — builds Werf CLI invocations. `values.go` selects the files of the
   environment. `envfile.go` writes `werf.env_files`, from ConfigMaps and never
   from a Secret.

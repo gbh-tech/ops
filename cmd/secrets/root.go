@@ -3,6 +3,7 @@ package secrets
 import (
 	ecscmd "ops/cmd/ecs"
 	"ops/pkg/config"
+	"ops/pkg/helm"
 
 	"charm.land/log/v2"
 	"github.com/spf13/cobra"
@@ -16,20 +17,36 @@ type secretsCommandOptions struct {
 var Command = &cobra.Command{
 	Use:     "secrets",
 	Aliases: []string{"secret"},
-	Short:   "List and export the secrets of an app, and encrypt or decrypt the werf secret files",
+	Short:   "List and export the secrets of an app, and encrypt or decrypt the secret files of a chart",
 }
 
 // requireWerfProvider fatals with a clear message when the deployment provider
-// is not werf, since the secrets commands invoke the werf CLI directly.
+// is not werf. convertHelmSecrets handles the helm provider before this check.
 func requireWerfProvider() *config.OpsConfig {
 	cfg := config.LoadConfig()
 	if cfg.DeploymentProvider() != "werf" {
 		log.Fatal(
-			"ops secrets requires the active deployment provider to be \"werf\"",
+			"ops secrets requires the active deployment provider to be \"werf\" or \"helm\"",
 			"current", cfg.DeploymentProvider(),
 		)
 	}
 	return cfg
+}
+
+// convertHelmSecrets runs "encrypt" or "decrypt" when the config selects the
+// helm backend, and reports whether it did.
+func convertHelmSecrets(command string, opts secretsCommandOptions) bool {
+	cfg := config.LoadConfig()
+	if cfg.DeploymentProvider() != "helm" {
+		return false
+	}
+	if opts.Root || opts.Env == "" {
+		log.Fatal("The helm backend needs --env and does not use --root; helm.secrets_files has the files")
+	}
+	if err := helm.ConvertSecrets(cfg.HelmFor(opts.Env), command); err != nil {
+		log.Fatal("Failed to "+command+" the secret files", "err", err)
+	}
+	return true
 }
 
 func secretsCommandFlags(cmd *cobra.Command) secretsCommandOptions {

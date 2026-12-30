@@ -1,6 +1,7 @@
 package werf
 
 import (
+	"context"
 	"ops/pkg/config"
 	"ops/pkg/utils"
 
@@ -45,4 +46,9 @@ func CommandWithSecrets(cfg config.WerfConfig, options *CommandSecretsOptions) {
 	if options.Command == "encrypt" {
 		log.Info("Secret file(s) successfully encrypted!", "file", options.FilePath)
 	}
+}
+
+// DecryptValues returns the decrypted content of a file and does not change it.
+func DecryptValues(ctx context.Context, file string) ([]byte, error) {
+	return output(ctx, "helm", "secret", "values", "decrypt", file)
 }

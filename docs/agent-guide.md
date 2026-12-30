@@ -10,7 +10,7 @@ config sections. `ops <command> --help` is the authority for a flag.
    repository installs in CI: search for `OPS_VERSION` and `ops.gbh.tech/install`.
 2. Read the docs of that version, not the docs of `main`. See
    [llms.txt](../llms.txt) for the URL of a file at a release tag.
-3. Read `.ops/config.yaml`. The keys `deployment` (`ecs` or `werf`), `provider`,
+3. Read `.ops/config.yaml`. The keys `deployment` (`ecs`, `werf` or `helm`), `provider`,
    and `repo_mode` (`mono` or `single`) select how each command operates.
 4. Run `ops config`. It prints the resolved settings and changes nothing.
 
@@ -18,7 +18,7 @@ config sections. `ops <command> --help` is the authority for a flag.
 
 | File | Content |
 | ---- | ------- |
-| `.ops/config.yaml` | The settings of the repository: cloud provider, deployment backend, registry, `ecs`, `werf`, `secrets`, `local`, `reviewapps` |
+| `.ops/config.yaml` | The settings of the repository: cloud provider, deployment backend, registry, `ecs`, `werf`, `helm`, `secrets`, `local`, `reviewapps` |
 | `deploy/config.toml` | The config of the app in a single-repo (`repo_mode: single`) |
 | `apps/<app>/deploy/config.toml` | The config of one app in a mono-repo. `apps_dir` in the ops config can name other directories |
 | `.ops/local/` | Files that `ops local` generates. Do not edit them and do not commit them |
@@ -36,6 +36,7 @@ so a new key needs an ops version that has it. See the
   mono-repo. `ops deploy` and `ops render` stop on `--app` on the werf backend.
   `ops logs` and `ops restart` take the name of a Kubernetes Deployment there.
 - `--service` (`-s`) names an image of `werf.yaml` on the werf backend.
+- The helm backend uses `--env` only. The config has the chart and its version.
 - `--app-config` (`-g`) selects another config file of the app, for example
   for a worker.
 
@@ -48,7 +49,8 @@ Use these commands to inspect a repository or an environment.
 | Print the resolved settings | `ops config` |
 | List the apps and their environments | `ops catalog --format json` |
 | Print what a deployment applies (ecs) | `ops render --app <app> --env <env>` |
-| Print what a deployment applies (werf) | `ops render --env <env>` |
+| Print what a deployment applies (werf, helm) | `ops render --env <env>` |
+| Compare the chart with the cluster (helm) | `ops plan --env <env>` |
 | Print the variables of an app | `ops vars --app <app> --env <env>` |
 | Print the secret references of an app (ecs) | `ops secrets list --app <app> --env <env>` |
 | Show the service of an app (ecs) | `ops status --app <app> --env <env>` |
@@ -74,6 +76,7 @@ this table does not list it.
 | ---- | ------- |
 | Deploy an app (ecs) | `ops deploy --app <app> --env <env>` |
 | Run `werf converge` (werf) | `ops deploy --env <env>` |
+| Run `helm upgrade --install` (helm) | `ops deploy --env <env>` |
 | Deploy some images (werf v3) | `ops deploy --env <env> --service <image>` |
 | Compare the chart with the cluster (werf). It pushes images | `ops plan --env <env>` |
 | Restart the pods of a Deployment (werf) | `ops restart --env <env> --app <deployment>` |
@@ -87,7 +90,7 @@ this table does not list it.
 | Build and push an image | `ops build`, `ops push` |
 | Create, change, or delete a review app | `ops reviewapp deploy`, `ops reviewapp destroy`, `ops reviewapp sleep`, `ops reviewapp wake`, `ops reviewapp run`, `ops reviewapp gc` |
 | Start, stop, or remove the local environment | `ops local deploy`, `ops local run`, `ops local sleep`, `ops local wake`, `ops local destroy` |
-| Encrypt or decrypt a werf secret file | `ops secrets encrypt`, `ops secrets decrypt` |
+| Encrypt or decrypt the secret files of a chart (werf, helm) | `ops secrets encrypt`, `ops secrets decrypt` |
 | Change the local kube config or the registry login | `ops kube-config`, `ops registry-login` |
 
 `ops wait` changes nothing: it stops when the service of an app is stable. Run

@@ -63,6 +63,10 @@ The following tools are required for full functionality:
 
 - **AWS CLI**: 2.24.5 or later (for AWS operations)
 - **Werf**: 2.26.4 or later (for deployment operations)
+- **Helm**: 3 or 4 (for the helm backend), with the plugin
+  [helm-diff](https://github.com/databus23/helm-diff#install) 3.15.1 or later
+  for `ops plan`
+- **SOPS**: 3.9 or later (for `helm.secrets_format: sops`)
 - **kubectl**: For Kubernetes operations
 - **Docker**: For container operations
 
@@ -276,6 +280,7 @@ selects (`ops config` prints it). The `--env` flag is required.
 ops deploy --app my-app --env production --tag v1.2.3
 
 # werf: run "werf converge"
+# helm: run "helm upgrade --install"
 ops deploy --env production
 
 # Print what a deployment would apply ("werf render" with the werf backend)
@@ -284,7 +289,8 @@ ops render --env staging
 # werf only: remove the release of an environment ("werf dismiss")
 ops destroy --env staging
 
-# werf only: show what a deployment would change; builds and pushes the images
+# werf: show what a deployment would change; builds and pushes the images
+# helm: show what a deployment would change
 ops plan --env staging
 
 # werf v3 only: build and roll out some images of werf.yaml
@@ -292,10 +298,10 @@ ops deploy --env staging --service api --service worker
 ```
 
 `--app`, `--skip-migrations` and `--app-config` apply to the ecs backend only,
-and `--repo` and `--service` to the werf backend only. A flag that the active
-backend does not use stops the command. An empty `--env` value also stops
-`ops deploy`, `ops render` (werf) and `ops destroy`: these commands do not use
-the default environment of the config.
+and `--repo` and `--service` to the werf backend only. The helm backend uses
+`--env` only. A flag that the active backend does not use stops the command. An
+empty `--env` value also stops `ops deploy`, `ops render` (werf and helm) and
+`ops destroy`: these commands do not use the default environment of the config.
 
 `ops deploy werf --command <command>` stays for the other werf commands
 (`build` and `export`; `export` needs `--tag`). An unknown command stops with an
@@ -332,6 +338,63 @@ werf:
   must supply an image for the other services, for example the running one.
 - `--tag` adds the tag `<image>-<tag>` to each image.
 - ops passes `--dev` to werf, so a deployment includes uncommitted changes.
+
+#### helm backend
+
+Use it for a public chart, and for a chart in the repository that builds no
+image. A repository that builds images uses the werf backend.
+
+```yaml
+project: grafana
+deployment: helm
+k8s:
+  context: example         # accepts {env}; mandatory
+helm:
+  repository: https://grafana.github.io/helm-charts
+  chart: grafana
+  version: 8.10.1          # an exact version
+  release: grafana         # accepts {env}; default: project
+  namespace: monitoring    # accepts {env}; mandatory
+  values_files: ["values/{env}.yaml"]
+  secrets_files: ["secrets/{env}.yaml"]
+  secrets_format: sops     # "werf" (default) or "sops"
+  atomic: true             # roll back a release that fails
+```
+
+| Source of the chart | `repository` | `chart` | `version` |
+| ------------------- | ------------ | ------- | --------- |
+| Chart repository | `https://...` | the name | mandatory |
+| OCI registry | not set | `oci://<host>/<path>/<name>` | mandatory |
+| This repository | not set | `./chart` | not set: `Chart.yaml` has it |
+
+- One `.ops/config.yaml` has one release. The cloud section (`aws:` or
+  `azure:`) stays mandatory.
+- `ops plan` runs `helm diff upgrade`. It shows a manual change of a field that
+  the chart sets, and hides the values of each Secret.
+- With Helm 4, `ops deploy` stops with a conflict when another tool changed such
+  a field, for example `kubectl patch`. Set the field to the value of the chart
+  again, then deploy.
+- `ops render` runs `helm template` and hides the values of each Secret, so its
+  output is not a manifest to apply.
+- ops hides values in a Secret only. A chart that writes a secret value in
+  another object, such as a ConfigMap, shows it.
+- ops also hides a line of an error, or of the notes of a chart, that has a value
+  of `secrets_files`. A value with fewer than 6 characters hides a line only when
+  it is in quotes.
+- ops does not use the values of the last release (`--reuse-values`). Before the
+  first deployment of a release that exists, put its values in the files.
+- A missing file stops the command. Use `{env}` in at least one file: without
+  it, ops cannot detect a wrong `--env`.
+- For a chart with dependencies, run `helm dependency build` first.
+- `ops destroy`, `ops restart` and `ops logs` do not support the helm backend.
+
+The files of `secrets_files` are encrypted in the repository. ops decrypts them
+to a temporary directory that only the user can read, and removes it when helm
+stops. `ops secrets encrypt` and `ops secrets decrypt` change the files in place.
+
+- `werf` uses the `werf` CLI and `.werf_secret_key`.
+- `sops` uses the `sops` CLI, with the keys of `.sops.yaml` (for example age,
+  Azure Key Vault or AWS KMS). It does not need werf.
 
 ### `restart` and `logs`
 
@@ -508,6 +571,9 @@ ops secrets encrypt --env production
 
 # Decrypt a werf secret file (werf backend)
 ops secrets decrypt --env staging
+
+# helm backend: the same commands change each file of helm.secrets_files
+ops secrets encrypt --env production
 ```
 
 `ops secrets export` prints one `export NAME='value'` line for each entry of

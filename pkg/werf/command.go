@@ -2,11 +2,13 @@ package werf
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"slices"
+	"time"
 
 	"ops/pkg/config"
 
@@ -102,9 +104,10 @@ func execWerf(args []string) error {
 }
 
 // output does not print stdout, which can have secret values.
-func output(args ...string) ([]byte, error) {
+func output(ctx context.Context, args ...string) ([]byte, error) {
 	var stdout, stderr bytes.Buffer
-	cmd := exec.Command("werf", args...)
+	cmd := exec.CommandContext(ctx, "werf", args...)
+	cmd.WaitDelay = 5 * time.Second
 	cmd.Stdout = &stdout
 	cmd.Stderr = &stderr
 	if err := cmd.Run(); err != nil {

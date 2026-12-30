@@ -12,8 +12,11 @@ var decryptCommand = &cobra.Command{
 	Use:   "decrypt",
 	Short: "Decrypts secrets",
 	Run: func(cmd *cobra.Command, args []string) {
-		cfg := requireWerfProvider()
 		opts := secretsCommandFlags(cmd)
+		if convertHelmSecrets("decrypt", opts) {
+			return
+		}
+		cfg := requireWerfProvider()
 
 		if !opts.Root && opts.Env == "" {
 			log.Fatal("Either '--root' or '--env' are needed secrets decrypt command.")

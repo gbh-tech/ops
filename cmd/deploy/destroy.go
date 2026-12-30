@@ -16,7 +16,8 @@ var DestroyCommand = &cobra.Command{
 
   werf  runs "werf dismiss"
   ecs   not supported: "ops deploy" updates an ECS service that exists and
-        does not create it, so ops has nothing to remove`,
+        does not create it, so ops has nothing to remove
+  helm  not supported: use "helm uninstall"`,
 	Example: `  ops destroy --env stage`,
 	Args:    cobra.NoArgs,
 	Run: func(cmd *cobra.Command, args []string) {
@@ -28,6 +29,8 @@ var DestroyCommand = &cobra.Command{
 		switch backend := cfg.DeploymentProvider(); backend {
 		case "werf":
 			runWerf(cfg, werf.Options{Command: "dismiss", Env: env})
+		case "helm":
+			log.Fatal("ops destroy does not support the helm backend; remove the release with \"helm uninstall\"")
 		default:
 			log.Fatal(
 				"ops destroy supports the werf backend only; ops deploy updates an ECS service that exists and does not create it",

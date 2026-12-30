@@ -3,6 +3,7 @@ package deploy
 import (
 	"errors"
 	"ops/pkg/config"
+	"ops/pkg/helm"
 	"ops/pkg/werf"
 	"slices"
 	"strings"
@@ -29,14 +30,21 @@ var WerfCommand = &cobra.Command{
 
 var PlanCommand = &cobra.Command{
 	Use:   "plan",
-	Short: "Show what a deployment would change in the cluster (werf backend only)",
-	Long: `Run "werf plan". It changes nothing in the cluster, but it builds the images and
-pushes them to the registry.`,
+	Short: "Show what a deployment would change in the cluster (werf and helm backends)",
+	Long: `Compare a deployment with the cluster. It changes nothing in the cluster.
+
+  werf  runs "werf plan", which builds the images and pushes them to the registry
+  helm  runs "helm diff upgrade" and hides the values of each Secret. It needs
+        the plugin helm-diff 3.15.1 or later`,
 	Example: `  ops plan --env stage
   ops plan --env stage --service api --service worker`,
 	Args: cobra.NoArgs,
 	Run: func(cmd *cobra.Command, args []string) {
 		cfg := config.LoadConfig()
+		if cfg.DeploymentProvider() == "helm" {
+			runHelm(cfg, cmd, helm.Plan)
+			return
+		}
 		requireWerf(cfg, "ops plan")
 		opts := werfOptions(cmd)
 		opts.Command, opts.Env = "plan", requireEnv(cmd)
@@ -46,7 +54,7 @@ pushes them to the registry.`,
 
 func requireWerf(cfg *config.OpsConfig, command string) {
 	if cfg.DeploymentProvider() != "werf" {
-		log.Fatal(command+" supports the werf backend only", "deployment", cfg.DeploymentProvider())
+		log.Fatal(command+" does not support the active deployment backend", "deployment", cfg.DeploymentProvider())
 	}
 }
 

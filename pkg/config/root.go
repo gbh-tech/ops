@@ -51,6 +51,7 @@ type OpsConfig struct {
 	// active one when multiple are present.
 	ECS  ECSConfig  `mapstructure:"ecs"`
 	Werf WerfConfig `mapstructure:"werf"`
+	Helm HelmConfig `mapstructure:"helm"`
 
 	// Lambda holds the settings for units of kind "lambda". It is not a
 	// deployment provider: defining it does not change the active one.
@@ -211,7 +212,7 @@ func (c *OpsConfig) CloudProvider() string {
 }
 
 // DeploymentProvider returns the resolved active deployment provider
-// (e.g. "ecs", "werf").
+// (e.g. "ecs", "werf", "helm").
 func (c *OpsConfig) DeploymentProvider() string {
 	return c.Deployment
 }

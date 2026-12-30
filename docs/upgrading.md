@@ -26,6 +26,7 @@ See [llms.txt](../llms.txt) for the URL of a file at a release tag.
    - ecs: `ops render --app <app> --env <env>`, or `ops ecs render` with the
      same flags on a version before 1.23.0, which has no `ops render`.
    - werf: `ops deploy werf --command render --env <env>`.
+   - helm: `ops render --env <env>`.
 6. Change the version in each place that step 1 found. Install the new version
    on your machine.
 7. Replace each removed form. Confirm each replacement with
