@@ -1,6 +1,7 @@
 package secrets
 
 import (
+	configcmd "ops/cmd/config"
 	"ops/pkg/utils"
 	"ops/pkg/werf"
 
@@ -13,10 +14,11 @@ var decryptCommand = &cobra.Command{
 	Short: "Decrypts secrets",
 	Run: func(cmd *cobra.Command, args []string) {
 		opts := secretsCommandFlags(cmd)
-		if convertHelmSecrets("decrypt", opts) {
+		cfg, _ := configcmd.EnterApp(cmd, opts.Env)
+		if convertHelmSecrets(cfg, "decrypt", opts) {
 			return
 		}
-		cfg := requireWerfProvider()
+		requireWerfProvider(cfg)
 
 		if !opts.Root && opts.Env == "" {
 			log.Fatal("Either '--root' or '--env' are needed secrets decrypt command.")

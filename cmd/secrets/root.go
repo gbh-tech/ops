@@ -22,21 +22,18 @@ var Command = &cobra.Command{
 
 // requireWerfProvider fatals with a clear message when the deployment provider
 // is not werf. convertHelmSecrets handles the helm provider before this check.
-func requireWerfProvider() *config.OpsConfig {
-	cfg := config.LoadConfig()
+func requireWerfProvider(cfg *config.OpsConfig) {
 	if cfg.DeploymentProvider() != "werf" {
 		log.Fatal(
 			"ops secrets requires the active deployment provider to be \"werf\" or \"helm\"",
 			"current", cfg.DeploymentProvider(),
 		)
 	}
-	return cfg
 }
 
 // convertHelmSecrets runs "encrypt" or "decrypt" when the config selects the
 // helm backend, and reports whether it did.
-func convertHelmSecrets(command string, opts secretsCommandOptions) bool {
-	cfg := config.LoadConfig()
+func convertHelmSecrets(cfg *config.OpsConfig, command string, opts secretsCommandOptions) bool {
 	if cfg.DeploymentProvider() != "helm" {
 		return false
 	}
@@ -76,6 +73,7 @@ func init() {
 	// --root applies to "encrypt" and "decrypt" only, so each of the two
 	// declares it.
 	for _, c := range []*cobra.Command{encryptCommand, decryptCommand} {
+		c.Flags().StringP("app", "a", "", "App name: a directory with deploy/config.toml in a mono-repo (helm and werf backends)")
 		c.Flags().BoolP(
 			"root",
 			"r",

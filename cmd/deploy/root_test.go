@@ -80,3 +80,14 @@ func TestDeployDeclaresBackendFlags(t *testing.T) {
 		t.Error("ops deploy has no --env flag")
 	}
 }
+
+func TestUnusedFlags(t *testing.T) {
+	t.Parallel()
+
+	if got := unusedFlags(ecsOnlyDeployFlags, "loki"); !slices.Equal(got, []string{"skip-migrations"}) {
+		t.Errorf("with an app = %v, want [skip-migrations]", got)
+	}
+	if got := unusedFlags(ecsOnlyDeployFlags, ""); !slices.Equal(got, ecsOnlyDeployFlags) {
+		t.Errorf("without an app = %v, want all", got)
+	}
+}

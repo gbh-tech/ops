@@ -78,6 +78,14 @@ changesets / commitlint tooling).
   `OpsConfig` plus an entry in `definedCloudBlocks` /
   `definedDeploymentBlocks` in `pkg/config/inference.go`.
 
+- **App dispatch**: `OpsConfig.ForApp` (`pkg/config/app.go`) returns a copy of
+  the config with `deployment` and the `helm` and `werf` tables of the
+  `deploy/config.toml` of one app. The commands with a backend call
+  `configcmd.EnterApp`, which reads `--app` and changes to the directory of a
+  helm or a werf app. Without `--app`, the general config applies unchanged.
+  The ecs commands load the config again, so `config.SelectDeployment` gives
+  them the backend of the app.
+
 ### Cloud / platform packages (`pkg/`)
 - `pkg/aws` — ECR login, EKS kubeconfig fetch (shells out to `aws`).
 - `pkg/azure` — ACR login, AKS kubeconfig fetch (shells out to `az`).

@@ -20,7 +20,7 @@ config sections. `ops <command> --help` is the authority for a flag.
 | ---- | ------- |
 | `.ops/config.yaml` | The settings of the repository: cloud provider, deployment backend, registry, `ecs`, `werf`, `helm`, `secrets`, `local`, `reviewapps` |
 | `deploy/config.toml` | The config of the app in a single-repo (`repo_mode: single`) |
-| `apps/<app>/deploy/config.toml` | The config of one app in a mono-repo. `apps_dir` in the ops config can name other directories |
+| `apps/<app>/deploy/config.toml` | The config of one app in a mono-repo. `apps_dir` in the ops config can name other directories. `deployment` in `[global]` selects the backend of the app, and `[global.helm]` and `[global.werf]` have its settings |
 | `.ops/local/` | Files that `ops local` generates. Do not edit them and do not commit them |
 
 A `deploy/config.toml` has the `[global]` section and one section for each
@@ -32,11 +32,13 @@ so a new key needs an ops version that has it. See the
 
 - `--env` (`-e`) names the environment. Each command that takes an environment
   declares the flag; there is no global `--env`.
-- `--app` (`-a`) names the app on the ecs backend. It is mandatory in a
-  mono-repo. `ops deploy` and `ops render` stop on `--app` on the werf backend.
+- `--app` (`-a`) names the app. It is mandatory on the ecs backend in a
+  mono-repo. On the werf and the helm backends, it selects an app that has a
+  `deploy/config.toml`; without it, ops uses the one release of the ops config.
   `ops logs` and `ops restart` take the name of a Kubernetes Deployment there.
 - `--service` (`-s`) names an image of `werf.yaml` on the werf backend.
-- The helm backend uses `--env` only. The config has the chart and its version.
+- The helm backend uses `--env`, `--app` and `--app-config` only. The config has
+  the chart and its version.
 - `--app-config` (`-g`) selects another config file of the app, for example
   for a worker.
 
@@ -46,11 +48,11 @@ Use these commands to inspect a repository or an environment.
 
 | Task | Command |
 | ---- | ------- |
-| Print the resolved settings | `ops config` |
+| Print the resolved settings | `ops config`, or `ops config --app <app>` for one app |
 | List the apps and their environments | `ops catalog --format json` |
 | Print what a deployment applies (ecs) | `ops render --app <app> --env <env>` |
-| Print what a deployment applies (werf, helm) | `ops render --env <env>` |
-| Compare the chart with the cluster (helm) | `ops plan --env <env>` |
+| Print what a deployment applies (werf, helm) | `ops render --env <env>`, with `--app <app>` for one app |
+| Compare the chart with the cluster (helm) | `ops plan --env <env>`, with `--app <app>` for one app |
 | Print the variables of an app | `ops vars --app <app> --env <env>` |
 | Print the secret references of an app (ecs) | `ops secrets list --app <app> --env <env>` |
 | Show the service of an app (ecs) | `ops status --app <app> --env <env>` |

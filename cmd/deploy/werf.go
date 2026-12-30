@@ -2,6 +2,7 @@ package deploy
 
 import (
 	"errors"
+	configcmd "ops/cmd/config"
 	"ops/pkg/config"
 	"ops/pkg/helm"
 	"ops/pkg/werf"
@@ -37,20 +38,24 @@ var PlanCommand = &cobra.Command{
   helm  runs "helm diff upgrade" and hides the values of each Secret. It needs
         the plugin helm-diff 3.15.1 or later`,
 	Example: `  ops plan --env stage
+  ops plan --app loki --env shared
   ops plan --env stage --service api --service worker`,
 	Args: cobra.NoArgs,
 	Run: func(cmd *cobra.Command, args []string) {
-		cfg := config.LoadConfig()
+		env := requireEnv(cmd)
+		cfg, app := configcmd.EnterApp(cmd, env)
 		if cfg.DeploymentProvider() == "helm" {
-			runHelm(cfg, cmd, helm.Plan)
+			runHelm(cfg, app, cmd, helm.Plan)
 			return
 		}
 		requireWerf(cfg, "ops plan")
 		opts := werfOptions(cmd)
-		opts.Command, opts.Env = "plan", requireEnv(cmd)
+		opts.Command, opts.Env = "plan", env
 		runWerf(cfg, opts)
 	},
 }
+
+const appUsage = "App name: a directory with deploy/config.toml in a mono-repo; without it, the release of the ops config"
 
 func requireWerf(cfg *config.OpsConfig, command string) {
 	if cfg.DeploymentProvider() != "werf" {
@@ -120,5 +125,6 @@ func init() {
 		cmd.Flags().StringP("tag", "t", "", "Additional image tag: <image>-<tag>. For export, the full destination")
 		addWerfFlags(cmd)
 	}
+	PlanCommand.Flags().StringP("app", "a", "", appUsage)
 	_ = PlanCommand.MarkFlagRequired("env")
 }
