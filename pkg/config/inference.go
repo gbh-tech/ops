@@ -21,13 +21,14 @@ var supportedProviders = []string{
 
 // supportedDeployments mirrors supportedProviders for deployment tools.
 // The active one is inferred from which deployment block is defined
-// (`ecs:` or `werf:`) and disambiguated by `deployment:` / --deployment.
+// (`ecs:`, `werf:` or `helm:`) and disambiguated by `deployment:` / --deployment.
 //
 // `ansible` is accepted for compatibility: no command has an Ansible
 // implementation, so the help of --deployment does not list it.
 var supportedDeployments = []string{
 	"ecs",
 	"werf",
+	"helm",
 	"ansible",
 }
 
@@ -80,7 +81,7 @@ func resolveDeployment(c *OpsConfig) string {
 	defined := definedDeploymentBlocks(c)
 	switch len(defined) {
 	case 0:
-		log.Fatal("No deployment provider block defined. Add an `ecs:` or `werf:` section to .ops/config.yaml.")
+		log.Fatal("No deployment provider block defined. Add an `ecs:`, `werf:` or `helm:` section to .ops/config.yaml.")
 	case 1:
 		return defined[0]
 	default:
@@ -114,6 +115,9 @@ func definedDeploymentBlocks(c *OpsConfig) []string {
 		c.Werf.Version != 0 || c.Werf.Repo != "" || c.Werf.Atomic || len(c.Werf.EnvFiles) > 0
 	if werfConfigured {
 		out = append(out, "werf")
+	}
+	if c.Helm.Chart != "" || c.Helm.Repository != "" {
+		out = append(out, "helm")
 	}
 	return out
 }

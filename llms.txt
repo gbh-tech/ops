@@ -1,6 +1,6 @@
 # ops
 
-> ops is the GBH command-line tool for deployments and operations: ECS and werf deployments, secrets, review apps, and local environments. A repository uses ops through `.ops/config.yaml` and one `deploy/config.toml` for each app.
+> ops is the GBH command-line tool for deployments and operations: ECS, werf and Helm deployments, secrets, review apps, and local environments. A repository uses ops through `.ops/config.yaml` and one `deploy/config.toml` for each app.
 
 This file is the index for an AI agent that works in a repository that uses
 ops. The links are relative to this file.

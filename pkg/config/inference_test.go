@@ -71,6 +71,11 @@ func TestDefinedDeploymentBlocks(t *testing.T) {
 			want: []string{"werf"},
 		},
 		{
+			name: "helm only",
+			cfg:  OpsConfig{Helm: HelmConfig{Chart: "./chart"}},
+			want: []string{"helm"},
+		},
+		{
 			name: "none",
 			cfg:  OpsConfig{},
 			want: []string{},

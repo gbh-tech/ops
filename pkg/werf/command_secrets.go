@@ -46,3 +46,8 @@ func CommandWithSecrets(cfg config.WerfConfig, options *CommandSecretsOptions) {
 		log.Info("Secret file(s) successfully encrypted!", "file", options.FilePath)
 	}
 }
+
+// DecryptValues returns the decrypted content of a file and does not change it.
+func DecryptValues(file string) ([]byte, error) {
+	return output("helm", "secret", "values", "decrypt", file)
+}
