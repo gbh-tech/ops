@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -186,6 +187,14 @@ type AppSection struct {
 	ScheduledTasks []ScheduledTaskConfig `toml:"scheduled_tasks" yaml:"scheduled_tasks"`
 	Subgraph       *SubgraphConfig       `toml:"subgraph"        yaml:"subgraph"`
 
+	// Deployment replaces the deployment of the ops config for this app. Only
+	// the [global] section accepts it.
+	Deployment string `toml:"deployment" yaml:"deployment"`
+	// Helm and Werf have the keys of the helm and werf blocks of the ops
+	// config. config.OpsConfig.ForApp decodes them and rejects an unknown key.
+	Helm map[string]any `toml:"helm" yaml:"helm"`
+	Werf map[string]any `toml:"werf" yaml:"werf"`
+
 	// Dev holds the overrides of the dev mode of "ops local deploy --dev".
 	// Only the section of the local environment reads it; a deploy does not.
 	Dev *DevConfig `toml:"dev" yaml:"dev"`
@@ -250,18 +259,18 @@ func LoadFile[T any](path string, out *T) error {
 
 // unknownTOMLKeys returns a sorted list of dotted key paths from the TOML
 // MetaData that were not decoded into the target struct. Sub-keys under
-// AppSection.Secrets and AppSection.BuildSecrets are excluded: those fields
-// are typed as interface{} so TOML marks their children as undecoded by
-// design. We identify them by checking that "secrets" or "build_secrets"
-// appears at index 1 of the key path (i.e. directly under a section like
-// "global" or "production", not nested inside another field).
+// AppSection.Secrets, BuildSecrets, Helm and Werf are excluded: those fields
+// have interface values so TOML marks their children as undecoded by
+// design. We identify them by checking that the name of the field appears at
+// index 1 of the key path (i.e. directly under a section like "global" or
+// "production", not nested inside another field).
 func unknownTOMLKeys(md toml.MetaData) []string {
 	unknown := []string{}
 	for _, k := range md.Undecoded() {
 		// k[0] = section name ("global", "stage", …)
 		// k[1] = AppSection field name
-		isSecretsField := len(k) >= 2 && (k[1] == "secrets" || k[1] == "build_secrets")
-		if isSecretsField {
+		isUntypedField := len(k) >= 2 && slices.Contains([]string{"secrets", "build_secrets", "helm", "werf"}, k[1])
+		if isUntypedField {
 			continue
 		}
 		unknown = append(unknown, k.String())

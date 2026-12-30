@@ -1,8 +1,11 @@
 package catalog
 
 import (
+	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"sort"
@@ -43,6 +46,14 @@ func Discover(cfg *config.OpsConfig) ([]Unit, error) {
 				return nil, err
 			}
 			global, ok := appCfg["global"]
+			// helm and werf apps have their images in the chart or in werf.yaml.
+			deployment := cmp.Or(global.Deployment, cfg.DeploymentProvider())
+			hasImage := deployment != "helm" && deployment != "werf"
+			if !hasImage {
+				global.Name = cmp.Or(global.Name, filepath.Base(appRoot))
+				global.Kind = cmp.Or(global.Kind, deployment)
+				ok = true
+			}
 			if !ok || global.Name == "" || global.Kind == "" {
 				return nil, fmt.Errorf("%s requires global.name and global.kind", configPath)
 			}
@@ -52,10 +63,11 @@ func Discover(cfg *config.OpsConfig) ([]Unit, error) {
 			seen[global.Name] = configPath
 			dockerfile := filepath.Join(appRoot, "Dockerfile")
 			info, err := os.Stat(dockerfile)
-			if err != nil {
+			if errors.Is(err, fs.ErrNotExist) && !hasImage {
+				dockerfile = ""
+			} else if err != nil {
 				return nil, fmt.Errorf("dockerfile for %s: %w", global.Name, err)
-			}
-			if !info.Mode().IsRegular() {
+			} else if !info.Mode().IsRegular() {
 				return nil, fmt.Errorf("dockerfile for %s must be a regular file", global.Name)
 			}
 			var packageName string

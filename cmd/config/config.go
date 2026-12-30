@@ -4,8 +4,12 @@
 package config
 
 import (
+	"cmp"
+	"errors"
+	"io/fs"
 	pkgconfig "ops/pkg/config"
 	"ops/pkg/utils"
+	"os"
 	"sort"
 	"strings"
 
@@ -45,6 +49,61 @@ func RegisterGlobalFlags(cmd *cobra.Command) {
 	_ = viper.BindPFlag("deployment", cmd.PersistentFlags().Lookup("deployment"))
 }
 
+// LoadForApp loads the ops config, merged with the config of the app that --app
+// names. app is empty when the command uses the general config only: without
+// --app, and in a single-repo.
+func LoadForApp(cmd *cobra.Command, env string) (cfg *pkgconfig.OpsConfig, app, dir string) {
+	cfg = pkgconfig.LoadConfig()
+	flag := cmd.Flag("app")
+	if flag == nil || !flag.Changed || !cfg.IsMonoRepo() {
+		return cfg, "", ""
+	}
+	ecs := cfg.DeploymentProvider() == "ecs"
+	app = strings.TrimSpace(flag.Value.String())
+	if app == "" {
+		if ecs {
+			return cfg, "", ""
+		}
+		log.Fatal("--app must name an app; its value is empty")
+	}
+
+	file, _ := cmd.Flags().GetString("app-config")
+	deployment := cmd.Flag("deployment")
+	scoped, dir, err := cfg.ForApp(pkgconfig.AppSelection{
+		Name: app, File: file, Env: cmp.Or(env, cfg.Env), KeepDeployment: deployment != nil && deployment.Changed,
+	})
+	if ecs && errors.Is(err, fs.ErrNotExist) {
+		// The ecs commands report it, and some of them do not need the file.
+		return cfg, "", ""
+	}
+	if err != nil {
+		log.Fatal("Invalid app config", "err", err, "apps", cfg.AppNames())
+	}
+	return scoped, app, dir
+}
+
+// EnterApp is LoadForApp for the commands that run helm or werf. It changes the
+// working directory to the one of the app, so the paths of the two backends are
+// relative to the app.
+func EnterApp(cmd *cobra.Command, env string) (cfg *pkgconfig.OpsConfig, app string) {
+	cfg, app, dir := LoadForApp(cmd, env)
+	if backend := cfg.DeploymentProvider(); backend != "helm" && backend != "werf" {
+		return cfg, app
+	}
+	if app == "" {
+		// Without this check, a single-repo would use the release of the
+		// general config, which is not the one that the user named.
+		if flag := cmd.Flag("app"); flag != nil && flag.Changed {
+			log.Fatal("--app needs a mono-repo (repo_mode: mono) with the helm and werf backends")
+		}
+		return cfg, ""
+	}
+	if err := os.Chdir(dir); err != nil {
+		log.Fatal("Failed to open the directory of the app", "err", err)
+	}
+	return cfg, app
+}
+
 // Command is the "ops config" command. It loads the config (applying
 // inference and any --provider / --deployment overrides) and pretty-prints
 // the resolved settings so users can verify which providers are active
@@ -59,13 +118,17 @@ effect, what the derived registry URL and ARN prefixes look like, and
 which environment / apps_dir will be used. Honours --provider and
 --deployment overrides.
 
+With --app, print the settings of one app: the general config with the
+deployment and the helm and werf tables of its deploy/config.toml.
+
 With aws.accounts (one AWS account per environment), pass --env to see the
 account, the ARNs and the registry URL of that environment.`,
 	Example: `  ops config
-  ops config --env production`,
+  ops config --env production
+  ops config --app loki --env shared`,
 	Run: func(cmd *cobra.Command, args []string) {
-		cfg := pkgconfig.LoadConfig()
 		env, _ := cmd.Flags().GetString("env")
+		cfg, _, _ := LoadForApp(cmd, env)
 		if env != "" {
 			scoped, err := cfg.ForEnv(env)
 			if err != nil {
@@ -177,6 +240,7 @@ account, the ARNs and the registry URL of that environment.`,
 
 func init() {
 	Command.Flags().StringP("env", "e", "", "Show the settings of this environment (its account, with aws.accounts)")
+	Command.Flags().StringP("app", "a", "", "Show the settings of this app (mono-repo)")
 }
 
 func repoModeOrDefault(c *pkgconfig.OpsConfig) string {

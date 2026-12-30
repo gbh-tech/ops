@@ -297,15 +297,87 @@ ops plan --env staging
 ops deploy --env staging --service api --service worker
 ```
 
-`--app`, `--skip-migrations` and `--app-config` apply to the ecs backend only,
-and `--repo` and `--service` to the werf backend only. The helm backend uses
-`--env` only. A flag that the active backend does not use stops the command. An
+`--skip-migrations` applies to the ecs backend only, and `--repo` and `--service`
+to the werf backend only. `--app` and `--app-config` select an app: see
+[Many apps in one repository](#many-apps-in-one-repository). The helm backend
+uses no other flag than these two and `--env`. A flag that the active backend
+does not use stops the command. An
 empty `--env` value also stops `ops deploy`, `ops render` (werf and helm) and
 `ops destroy`: these commands do not use the default environment of the config.
 
 `ops deploy werf --command <command>` stays for the other werf commands
 (`build` and `export`; `export` needs `--tag`). An unknown command stops with an
 error.
+
+#### Many apps in one repository
+
+One `.ops/config.yaml` has the general settings, and each app has a
+`<app>/deploy/config.toml` under `apps_dir`. All the commands run from the
+directory of `.ops/`. The apps can use different backends.
+
+```yaml
+# .ops/config.yaml
+deployment: helm           # the backend of an app that sets none
+apps_dir: "."              # default: apps
+azure:
+  location: eastus
+  resource_group: example-rg
+k8s:
+  context: example
+helm:                      # the defaults of all the helm apps
+  namespace: monitoring
+  values_files: ["values/{env}.yaml"]
+  atomic: true
+```
+
+```toml
+# loki/deploy/config.toml
+[global]
+name = "loki"
+
+[global.helm]
+chart = "oci://ghcr.io/grafana-community/helm-charts/loki"
+version = "22.8.0"
+
+[stage.helm]               # wins over [global.helm] for --env stage
+version = "22.9.0"
+```
+
+```toml
+# gateway/deploy/config.toml
+[global]
+name = "gateway"
+deployment = "werf"        # ecs, werf or helm; only [global] accepts it
+
+[global.werf]
+version = 3
+values_files = [".helm/values/{env}.yaml"]
+```
+
+```bash
+ops plan --app loki --env stage
+ops deploy --app loki --env stage
+ops config --app gateway --env stage   # print the settings of one app
+ops catalog                            # list the apps and their backends
+```
+
+- `[global.helm]` and `[global.werf]` have the keys of the `helm:` and `werf:`
+  blocks below. A key of the app replaces the general value, also for a list.
+- `--deployment` wins over the app, and the app wins over the general config.
+- ops runs helm and werf in the directory of the app, so the files of the two
+  blocks, `werf.yaml` and `.werf_secret_key` are relative to it. A relative
+  `helm.chart` of the general config is relative to the general config.
+- The name of the app is the default of `helm.release`, and `{project}` of
+  `werf.repo`. Set `helm.release` in the app and not in the general config.
+- `plan`, `deploy`, `render`, `destroy`, `config`, `secrets encrypt` and
+  `secrets decrypt` accept an app of the werf or the helm backend. With
+  `deployment: werf` in the general config, `--app` of `ops logs` and
+  `ops restart` is a Kubernetes Deployment and not an app.
+- An app with `deployment = "ecs"` in a repository with another general backend
+  works with `ops deploy`, `ops render` and the operation commands of the ecs
+  backend. For `ops secrets list`, also pass `--deployment ecs`.
+- A command changes one app. Without `--app`, werf and helm use the one release
+  of the general config, as in a repository with one app.
 
 #### werf backend
 
@@ -367,8 +439,8 @@ helm:
 | OCI registry | not set | `oci://<host>/<path>/<name>` | mandatory |
 | This repository | not set | `./chart` | not set: `Chart.yaml` has it |
 
-- One `.ops/config.yaml` has one release. The cloud section (`aws:` or
-  `azure:`) stays mandatory.
+- One `.ops/config.yaml`, or one app of a mono-repo, has one release. The cloud
+  section (`aws:` or `azure:`) stays mandatory.
 - `ops plan` runs `helm diff upgrade`. It shows a manual change of a field that
   the chart sets, and hides the values of each Secret.
 - With Helm 4, `ops deploy` stops with a conflict when another tool changed such

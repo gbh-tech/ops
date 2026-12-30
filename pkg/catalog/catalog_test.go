@@ -3,6 +3,7 @@ package catalog
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"ops/pkg/config"
@@ -71,5 +72,41 @@ kind = "lambda"
 	}
 	if units[1].ID != "worker" || units[1].Package != "@example/worker" {
 		t.Fatalf("unexpected second unit: %+v", units[1])
+	}
+}
+
+func TestDiscoverChartApps(t *testing.T) {
+	root := t.TempDir()
+	for dir, body := range map[string]string{
+		"loki":    "[global.helm]\nchart = \"x\"\n",
+		"gateway": "[global]\nname = \"gateway\"\ndeployment = \"werf\"\n",
+	} {
+		if err := os.MkdirAll(filepath.Join(root, dir, "deploy"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(filepath.Join(root, dir, "deploy", "config.toml"), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	units, err := Discover(&config.OpsConfig{AppsDir: root, Deployment: "helm"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(units) != 2 || units[0].Kind != "werf" || units[1].Kind != "helm" || units[1].ID != "loki" || units[1].Dockerfile != "" {
+		t.Errorf("units = %+v", units)
+	}
+
+	ecs := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(ecs, "api", "deploy"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for path, body := range map[string]string{"deploy/config.toml": "[global]\nname = \"api\"\n", "Dockerfile": "FROM scratch\n"} {
+		if err := os.WriteFile(filepath.Join(ecs, "api", path), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Discover(&config.OpsConfig{AppsDir: ecs, Deployment: "ecs"}); err == nil || !strings.Contains(err.Error(), "global.kind") {
+		t.Errorf("an ecs app without a kind: error = %v", err)
 	}
 }
