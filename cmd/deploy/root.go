@@ -147,16 +147,30 @@ func UseBackends(c *cobra.Command) {
 	}
 
 	c.Run = func(cmd *cobra.Command, args []string) {
-		// The name is a Kubernetes Deployment here, not an app.
-		if cfg := config.LoadConfig(); name == "logs" && cfg.DeploymentProvider() == "werf" {
+		general := config.LoadConfig()
+		backend := general.DeploymentProvider()
+		if name == "logs" && backend == "werf" {
+			// The name is a Kubernetes Deployment here, not an app.
 			requireNoFlags(cmd, "werf", []string{"app-config"})
-			werfLogs(cfg, cmd)
+			werfLogs(general, cmd)
 			return
 		}
 
 		env, _ := cmd.Flags().GetString("env")
+		named, _ := cmd.Flags().GetString("app")
+		file, _ := cmd.Flags().GetString("app-config")
+		isApp := general.IsMonoRepo() && (file != "" || slices.Contains(general.AppNames(), named))
+		if name != "render" && (backend == "werf" || backend == "helm") && !isApp {
+			// Only an app can select the ecs backend here.
+			if name == "logs" {
+				log.Fatal("ops logs does not support the helm backend")
+			}
+			ecsRun(cmd, args)
+			return
+		}
+
 		cfg, app := configcmd.EnterApp(cmd, env)
-		backend := cfg.DeploymentProvider()
+		backend = cfg.DeploymentProvider()
 		switch {
 		case name == "render" && backend == "werf":
 			requireNoFlags(cmd, backend, unusedFlags([]string{"app", "tag", "app-config"}, app))
@@ -165,8 +179,6 @@ func UseBackends(c *cobra.Command) {
 			runHelm(cfg, app, cmd, helm.Render)
 		case app != "" && (backend == "werf" || backend == "helm"):
 			log.Fatal("ops "+name+" does not support the backend of this app", "app", app, "deployment", backend)
-		case name == "logs" && backend == "helm":
-			log.Fatal("ops logs does not support the helm backend")
 		default:
 			if app != "" {
 				config.SelectDeployment(backend)

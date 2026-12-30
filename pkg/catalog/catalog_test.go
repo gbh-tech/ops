@@ -3,6 +3,7 @@ package catalog
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"ops/pkg/config"
@@ -95,7 +96,17 @@ func TestDiscoverChartApps(t *testing.T) {
 	if len(units) != 2 || units[0].Kind != "werf" || units[1].Kind != "helm" || units[1].ID != "loki" || units[1].Dockerfile != "" {
 		t.Errorf("units = %+v", units)
 	}
-	if _, err := Discover(&config.OpsConfig{AppsDir: root, Deployment: "ecs"}); err == nil {
-		t.Error("an ecs app without a kind must be an error")
+
+	ecs := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(ecs, "api", "deploy"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for path, body := range map[string]string{"deploy/config.toml": "[global]\nname = \"api\"\n", "Dockerfile": "FROM scratch\n"} {
+		if err := os.WriteFile(filepath.Join(ecs, "api", path), []byte(body), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := Discover(&config.OpsConfig{AppsDir: ecs, Deployment: "ecs"}); err == nil || !strings.Contains(err.Error(), "global.kind") {
+		t.Errorf("an ecs app without a kind: error = %v", err)
 	}
 }

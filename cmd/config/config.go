@@ -4,6 +4,7 @@
 package config
 
 import (
+	"cmp"
 	"errors"
 	"io/fs"
 	pkgconfig "ops/pkg/config"
@@ -69,7 +70,7 @@ func LoadForApp(cmd *cobra.Command, env string) (cfg *pkgconfig.OpsConfig, app, 
 	file, _ := cmd.Flags().GetString("app-config")
 	deployment := cmd.Flag("deployment")
 	scoped, dir, err := cfg.ForApp(pkgconfig.AppSelection{
-		Name: app, File: file, Env: env, KeepDeployment: deployment != nil && deployment.Changed,
+		Name: app, File: file, Env: cmp.Or(env, cfg.Env), KeepDeployment: deployment != nil && deployment.Changed,
 	})
 	if ecs && errors.Is(err, fs.ErrNotExist) {
 		// The ecs commands report it, and some of them do not need the file.
