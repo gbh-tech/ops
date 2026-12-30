@@ -20,6 +20,7 @@
   - [Configuration](#configuration)
   - [Docs for AI agents](#docs-for-ai-agents)
 - [:gear: Commands](#gear-commands)
+  - [`env`](#env)
   - [`kube-config`](#kube-config)
   - [`registry-login`](#registry-login)
   - [`deploy`](#deploy)
@@ -210,12 +211,22 @@ An agent that works in a repository that uses `ops` starts at
 - [`docs/agent-guide.md`](docs/agent-guide.md): the config files, the command
   for each task, and the commands that change state.
 - [`docs/upgrading.md`](docs/upgrading.md): the procedure to change the `ops`
-  version of a repository, and the replacement of each removed command.
+  version of a repository, and the replacement of each deprecated command.
 
 Read them at the tag of the version that the repository installs, for example
 `https://raw.githubusercontent.com/gbh-tech/ops/<tag>/llms.txt`.
 
 ## :gear: Commands
+
+### `env`
+
+```bash
+# Print the default environment of the config
+ops env
+
+# Print the given environment (the command does not change the config)
+ops env --env staging
+```
 
 ### `kube-config`
 
@@ -414,8 +425,9 @@ Manages deployments, migrations, and operations for ECS-based services.
 The operation commands are at the top level (`ops render`, `ops status`,
 `ops wait`, `ops rollback`, `ops db-migrate`, `ops schedule-run`, `ops run`,
 `ops shell`, `ops cleanup`, `ops logs`, `ops vars`, `ops port-forward`,
-`ops db-proxy`). Version 2.0 removed the `ops ecs <command>` form: see the
-[upgrade guide](docs/upgrading.md) for the replacement of each command.
+`ops db-proxy`). The `ops ecs <command>` form of these commands still works
+and prints a deprecation notice on stderr. `ops ecs deploy` is deprecated
+too: use `ops deploy`. `ops ecs secrets` is deprecated: use `ops secrets list`.
 The `--app` flag is optional in single-repo mode and required in mono-repo mode
 (`repo_mode: mono` in `.ops/config.yaml`).
 Cluster names in `.ops/config.yaml` can include `{env}` placeholders (for example
@@ -553,7 +565,14 @@ statuses from `--format json` to stop before deploying.
 ```bash
 # Extract ticket ID from current branch
 ops get-ticket-id
+
+# List the most recent tags of a repository (the command deletes nothing)
+ops tag-cleaner --owner gbh-tech --repo ops --quantity 20
 ```
+
+`ops tag-cleaner` needs the `GITHUB_TOKEN` environment variable. `--owner` and
+`--repo` default to the `GITHUB_OWNER` and `GITHUB_REPO` environment variables;
+the command does not read the current checkout.
 
 ### `secrets`
 
@@ -682,8 +701,7 @@ secrets:
 The two commands need the `ecs` deployment backend on AWS in the ops config,
 because they read `deploy/config.toml`.
 
-`--root` is a flag of `encrypt` and `decrypt`. Put it after the subcommand:
-`ops secrets encrypt --root`.
+The `--root` flag applies to `encrypt` and `decrypt` only.
 
 ### `local`
 

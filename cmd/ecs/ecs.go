@@ -91,7 +91,7 @@ func ensureEcsOnAws(cfg *config.OpsConfig) {
 	}
 
 	log.Fatal(
-		"The ECS commands of ops require deployment=ecs and provider=aws (set deployment:/provider: in .ops/config.yaml or pass --deployment/--provider)",
+		"ops ecs commands require deployment=ecs and provider=aws (set deployment:/provider: in .ops/config.yaml or pass --deployment/--provider)",
 		"expected_deployment", "ecs",
 		"actual_deployment", cfg.DeploymentProvider(),
 		"expected_cloud", "aws",
@@ -389,45 +389,33 @@ func execECSCommand(opts execECSCommandOptions) {
 	}
 }
 
-// RunDeploy registers the task definition of an app and updates its ECS
-// service. It is the ecs backend of "ops deploy". cmd must have the flags
-// that AddDeployFlags registers.
-func RunDeploy(cmd *cobra.Command, _ []string) {
-	app, _ := cmd.Flags().GetString("app")
-	env, _ := cmd.Flags().GetString("env")
-	tag := resolveTag(cmd.Flags().Lookup("tag").Value.String(), env)
-	skipMigrations, _ := cmd.Flags().GetBool("skip-migrations")
-	appConfigOverride, _ := cmd.Flags().GetString("app-config")
+// Command is the "ops ecs" parent command.
+var Command = &cobra.Command{
+	Use:   "ecs",
+	Short: "ECS subcommands: secrets (the other subcommands moved to the top level, e.g. \"ops deploy\")",
+}
 
-	ec := loadECSCtx(env)
-	requireAppInMonoRepo(ec.cfg, app)
-	appCfg, merged, names := loadApp(ec, app, env, appConfigOverride)
-	secrets, err := pkgecs.ResolveSecrets(appCfg, env, merged.SecretsName, ec.base.ECS.SecretArnPrefix)
-	if err != nil {
-		log.Fatal("Invalid secrets config", "err", err)
-	}
+var ecsDeployCmd = &cobra.Command{
+	Use:   "deploy",
+	Short: "Register task definition and update the ECS service",
+	Run: func(cmd *cobra.Command, args []string) {
+		app, _ := cmd.Flags().GetString("app")
+		env, _ := cmd.Flags().GetString("env")
+		tag := resolveTag(cmd.Flags().Lookup("tag").Value.String(), env)
+		skipMigrations, _ := cmd.Flags().GetBool("skip-migrations")
+		appConfigOverride, _ := cmd.Flags().GetString("app-config")
 
-	log.Info("Deploying", "app", merged.Name, "env", env, "tag", tag, "family", names.Family)
+		ec := loadECSCtx(env)
+		requireAppInMonoRepo(ec.cfg, app)
+		appCfg, merged, names := loadApp(ec, app, env, appConfigOverride)
+		secrets, err := pkgecs.ResolveSecrets(appCfg, env, merged.SecretsName, ec.base.ECS.SecretArnPrefix)
+		if err != nil {
+			log.Fatal("Invalid secrets config", "err", err)
+		}
 
-	input := pkgecs.BuildTaskDefinition(pkgecs.BuildTaskDefinitionOptions{
-		Base:     ec.base,
-		Merged:   merged,
-		Names:    names,
-		Env:      env,
-		ImageTag: tag,
-		Secrets:  secrets,
-	})
-	ctx := context.Background()
+		log.Info("Deploying", "app", merged.Name, "env", env, "tag", tag, "family", names.Family)
 
-	taskDefArn, err := pkgecs.RegisterTaskDefinition(ctx, ec.ecsClient, input)
-	if err != nil {
-		log.Fatal("Failed to register task definition", "err", err)
-	}
-	log.Info("Task definition registered", "arn", taskDefArn)
-
-	var scheduledTaskDefArn string
-	if len(merged.ScheduledTasks) > 0 {
-		scheduledInput := pkgecs.BuildScheduledTaskDefinition(pkgecs.BuildTaskDefinitionOptions{
+		input := pkgecs.BuildTaskDefinition(pkgecs.BuildTaskDefinitionOptions{
 			Base:     ec.base,
 			Merged:   merged,
 			Names:    names,
@@ -435,98 +423,117 @@ func RunDeploy(cmd *cobra.Command, _ []string) {
 			ImageTag: tag,
 			Secrets:  secrets,
 		})
-		scheduledTaskDefArn, err = pkgecs.RegisterTaskDefinition(ctx, ec.ecsClient, scheduledInput)
-		if err != nil {
-			log.Fatal("Failed to register scheduled task definition", "err", err)
-		}
-		log.Info("Scheduled task definition registered", "family", names.ScheduledFamily, "arn", scheduledTaskDefArn)
-	}
+		ctx := context.Background()
 
-	if skipMigrations && merged.DatabaseMigrations {
-		log.Info("Skipping configured database migrations", "app", merged.Name)
-	}
-
-	shouldRunMigrations := false
-	if !skipMigrations {
-		shouldRunMigrations, err = migrationExecutionPolicy(deployMigration, merged.DatabaseMigrations, merged.MigrationCommand, *merged.Replicas)
+		taskDefArn, err := pkgecs.RegisterTaskDefinition(ctx, ec.ecsClient, input)
 		if err != nil {
-			log.Fatal(err.Error())
+			log.Fatal("Failed to register task definition", "err", err)
 		}
-	}
-	if shouldRunMigrations {
-		capacityProvider := pkgecs.ExpandTemplate(ec.base.ECS.CapacityProvider, merged.Name, env)
-		taskArn, err := pkgecs.RunMigrationTask(ctx, ec.ecsClient, pkgecs.MigrationOpts{
-			Cluster:          ec.base.ECS.Cluster,
-			Service:          names.Service,
-			Family:           names.Family,
-			AppName:          merged.Name,
-			MigrationCommand: merged.MigrationCommand,
-			CapacityProvider: capacityProvider,
-		})
-		if err != nil {
-			if taskArn != "" {
-				if logErr := pkgecs.PrintMigrationLogs(ctx, pkgecs.PrintMigrationLogsOptions{
-					Client:   ec.cwClient,
-					LogGroup: names.LogGroup,
-					AppName:  merged.Name,
-					TaskArn:  taskArn,
-				}); logErr != nil {
-					log.Warn("Could not fetch migration logs", "err", logErr)
-				}
+		log.Info("Task definition registered", "arn", taskDefArn)
+
+		var scheduledTaskDefArn string
+		if len(merged.ScheduledTasks) > 0 {
+			scheduledInput := pkgecs.BuildScheduledTaskDefinition(pkgecs.BuildTaskDefinitionOptions{
+				Base:     ec.base,
+				Merged:   merged,
+				Names:    names,
+				Env:      env,
+				ImageTag: tag,
+				Secrets:  secrets,
+			})
+			scheduledTaskDefArn, err = pkgecs.RegisterTaskDefinition(ctx, ec.ecsClient, scheduledInput)
+			if err != nil {
+				log.Fatal("Failed to register scheduled task definition", "err", err)
 			}
-			log.Fatal("Migration failed", "err", err)
+			log.Info("Scheduled task definition registered", "family", names.ScheduledFamily, "arn", scheduledTaskDefArn)
 		}
-		log.Info("Migration complete, fetching logs...")
-		if err := pkgecs.PrintMigrationLogs(ctx, pkgecs.PrintMigrationLogsOptions{
-			Client:   ec.cwClient,
-			LogGroup: names.LogGroup,
-			AppName:  merged.Name,
-			TaskArn:  taskArn,
+
+		if skipMigrations && merged.DatabaseMigrations {
+			log.Info("Skipping configured database migrations", "app", merged.Name)
+		}
+
+		shouldRunMigrations := false
+		if !skipMigrations {
+			shouldRunMigrations, err = migrationExecutionPolicy(deployMigration, merged.DatabaseMigrations, merged.MigrationCommand, *merged.Replicas)
+			if err != nil {
+				log.Fatal(err.Error())
+			}
+		}
+		if shouldRunMigrations {
+			capacityProvider := pkgecs.ExpandTemplate(ec.base.ECS.CapacityProvider, merged.Name, env)
+			taskArn, err := pkgecs.RunMigrationTask(ctx, ec.ecsClient, pkgecs.MigrationOpts{
+				Cluster:          ec.base.ECS.Cluster,
+				Service:          names.Service,
+				Family:           names.Family,
+				AppName:          merged.Name,
+				MigrationCommand: merged.MigrationCommand,
+				CapacityProvider: capacityProvider,
+			})
+			if err != nil {
+				if taskArn != "" {
+					if logErr := pkgecs.PrintMigrationLogs(ctx, pkgecs.PrintMigrationLogsOptions{
+						Client:   ec.cwClient,
+						LogGroup: names.LogGroup,
+						AppName:  merged.Name,
+						TaskArn:  taskArn,
+					}); logErr != nil {
+						log.Warn("Could not fetch migration logs", "err", logErr)
+					}
+				}
+				log.Fatal("Migration failed", "err", err)
+			}
+			log.Info("Migration complete, fetching logs...")
+			if err := pkgecs.PrintMigrationLogs(ctx, pkgecs.PrintMigrationLogsOptions{
+				Client:   ec.cwClient,
+				LogGroup: names.LogGroup,
+				AppName:  merged.Name,
+				TaskArn:  taskArn,
+			}); err != nil {
+				log.Warn("Could not fetch migration logs", "err", err)
+			}
+		}
+
+		log.Info("Updating service", "service", names.Service)
+		if err := pkgecs.UpdateService(ctx, pkgecs.UpdateServiceOptions{
+			Client:       ec.ecsClient,
+			Cluster:      ec.base.ECS.Cluster,
+			Service:      names.Service,
+			TaskDefArn:   taskDefArn,
+			DesiredCount: int32(*merged.Replicas),
 		}); err != nil {
-			log.Warn("Could not fetch migration logs", "err", err)
+			log.Fatal("Failed to update service", "err", err)
 		}
-	}
 
-	log.Info("Updating service", "service", names.Service)
-	if err := pkgecs.UpdateService(ctx, pkgecs.UpdateServiceOptions{
-		Client:       ec.ecsClient,
-		Cluster:      ec.base.ECS.Cluster,
-		Service:      names.Service,
-		TaskDefArn:   taskDefArn,
-		DesiredCount: int32(*merged.Replicas),
-	}); err != nil {
-		log.Fatal("Failed to update service", "err", err)
-	}
-
-	keep := ec.cfg.ECS.EffectiveCleanupKeep()
-	if err := pkgecs.CleanupTaskDefinitions(ctx, ec.ecsClient, names.Family, keep); err != nil {
-		log.Warn("Cleanup failed (non-fatal)", "family", names.Family, "err", err)
-	}
-	if scheduledTaskDefArn != "" {
-		if err := pkgecs.CleanupTaskDefinitions(ctx, ec.ecsClient, names.ScheduledFamily, keep); err != nil {
-			log.Warn("Cleanup failed (non-fatal)", "family", names.ScheduledFamily, "err", err)
+		keep := ec.cfg.ECS.EffectiveCleanupKeep()
+		if err := pkgecs.CleanupTaskDefinitions(ctx, ec.ecsClient, names.Family, keep); err != nil {
+			log.Warn("Cleanup failed (non-fatal)", "family", names.Family, "err", err)
 		}
-	}
+		if scheduledTaskDefArn != "" {
+			if err := pkgecs.CleanupTaskDefinitions(ctx, ec.ecsClient, names.ScheduledFamily, keep); err != nil {
+				log.Warn("Cleanup failed (non-fatal)", "family", names.ScheduledFamily, "err", err)
+			}
+		}
 
-	if err := reconcileAppSchedules(ctx, reconcileAppSchedulesOptions{
-		EC:         ec,
-		Tasks:      merged.ScheduledTasks,
-		Names:      names,
-		AppName:    merged.Name,
-		Env:        env,
-		TaskDefArn: scheduledTaskDefArn,
-	}); err != nil {
-		log.Fatal("Failed to reconcile scheduled tasks", "err", err)
-	}
+		if err := reconcileAppSchedules(ctx, reconcileAppSchedulesOptions{
+			EC:         ec,
+			Tasks:      merged.ScheduledTasks,
+			Names:      names,
+			AppName:    merged.Name,
+			Env:        env,
+			TaskDefArn: scheduledTaskDefArn,
+		}); err != nil {
+			log.Fatal("Failed to reconcile scheduled tasks", "err", err)
+		}
 
-	waitCmd := fmt.Sprintf("ops wait --env %s", env)
-	if app != "" {
-		waitCmd = fmt.Sprintf("ops wait --app %s --env %s", app, env)
-	}
-	if appConfigOverride != "" {
-		waitCmd = fmt.Sprintf("%s --app-config %s", waitCmd, appConfigOverride)
-	}
-	log.Info(fmt.Sprintf("Deploy initiated. Run '%s' to wait for stability.", waitCmd))
+		waitCmd := fmt.Sprintf("ops wait --env %s", env)
+		if app != "" {
+			waitCmd = fmt.Sprintf("ops wait --app %s --env %s", app, env)
+		}
+		if appConfigOverride != "" {
+			waitCmd = fmt.Sprintf("%s --app-config %s", waitCmd, appConfigOverride)
+		}
+		log.Info(fmt.Sprintf("Deploy initiated. Run '%s' to wait for stability.", waitCmd))
+	},
 }
 
 var ecsRenderCmd = &cobra.Command{
@@ -917,36 +924,37 @@ With --format dotenv, use --output/-o to control the destination:
 	},
 }
 
-const secretsListShort = "Pretty-print the resolved secrets and their Secrets Manager ARN references for an app and environment"
+var ecsSecretsCmd = &cobra.Command{
+	Use:   "secrets",
+	Short: "Pretty-print the resolved secrets and their Secrets Manager ARN references for an app and environment",
+	Run: func(cmd *cobra.Command, args []string) {
+		app, _ := cmd.Flags().GetString("app")
+		env, _ := cmd.Flags().GetString("env")
+		appConfigOverride, _ := cmd.Flags().GetString("app-config")
 
-// runSecretsList is the handler of "ops secrets list".
-func runSecretsList(cmd *cobra.Command, _ []string) {
-	app, _ := cmd.Flags().GetString("app")
-	env, _ := cmd.Flags().GetString("env")
-	appConfigOverride, _ := cmd.Flags().GetString("app-config")
+		cfg := config.LoadConfigFor(env)
+		ensureEcsOnAws(cfg)
+		appCfg, merged := loadAppForInspect(app, env, appConfigOverride)
+		secrets, err := pkgecs.ResolveSecrets(appCfg, env, merged.SecretsName, cfg.ECS.ResolvedSecretArnPrefix(cfg.AWS))
+		if err != nil {
+			log.Fatal("Invalid secrets config", "err", err)
+		}
+		if len(secrets) == 0 {
+			fmt.Printf("No secrets configured for app=%q env=%q\n", merged.Name, env)
+			return
+		}
 
-	cfg := config.LoadConfigFor(env)
-	ensureEcsOnAws(cfg)
-	appCfg, merged := loadAppForInspect(app, env, appConfigOverride)
-	secrets, err := pkgecs.ResolveSecrets(appCfg, env, merged.SecretsName, cfg.ECS.ResolvedSecretArnPrefix(cfg.AWS))
-	if err != nil {
-		log.Fatal("Invalid secrets config", "err", err)
-	}
-	if len(secrets) == 0 {
-		fmt.Printf("No secrets configured for app=%q env=%q\n", merged.Name, env)
-		return
-	}
+		sort.Slice(secrets, func(i, j int) bool {
+			return secrets[i].Name < secrets[j].Name
+		})
 
-	sort.Slice(secrets, func(i, j int) bool {
-		return secrets[i].Name < secrets[j].Name
-	})
+		rows := make([][]string, 0, len(secrets))
+		for _, s := range secrets {
+			rows = append(rows, []string{s.Name, s.ValueFrom})
+		}
 
-	rows := make([][]string, 0, len(secrets))
-	for _, s := range secrets {
-		rows = append(rows, []string{s.Name, s.ValueFrom})
-	}
-
-	renderKeyValueTable("Variable", "ValueFrom (ARN)", rows)
+		renderKeyValueTable("Variable", "ValueFrom (ARN)", rows)
+	},
 }
 
 var ecsScheduleRunCmd = &cobra.Command{
@@ -963,7 +971,7 @@ The command waits for the task to finish and exits non-zero if the task fails.
 Logs are printed from CloudWatch after the task stops.
 
 Example:
-  ops schedule-run daily-cleanup --app my-app --env stage`,
+  ops ecs schedule-run daily-cleanup --app my-app --env stage`,
 	Args: cobra.ExactArgs(1),
 	Run: func(cmd *cobra.Command, args []string) {
 		taskName := args[0]
@@ -1047,7 +1055,7 @@ var ecsRunCmd = &cobra.Command{
 
 Requires both the AWS CLI and the session-manager-plugin to be installed and on PATH.
 The command connects to the first running task of the service and executes the given command.
-Invoke this command as 'ops shell' to open an interactive shell session instead.
+Invoke this command as 'ops ecs shell' to open an interactive shell session instead.
 
 Give the command after "--", or as one string with --command. ops joins the
 arguments after "--" into one string. An argument that has white space or a
@@ -1055,11 +1063,11 @@ character with a meaning for a shell goes in single quotes, so it arrives
 literal.
 
 Example:
-  ops run --app my-app --env stage -- ls -la /app
-  ops run --app my-app --env stage -- /bin/bash -c 'echo hello'
-  ops run --app my-app --env stage --command "ls /app"
-  ops shell --app my-app --env stage
-  ops shell --app my-app --env stage --shell /bin/bash`,
+  ops ecs run --app my-app --env stage -- ls -la /app
+  ops ecs run --app my-app --env stage -- /bin/bash -c 'echo hello'
+  ops ecs run --app my-app --env stage --command "ls /app"
+  ops ecs shell --app my-app --env stage
+  ops ecs shell --app my-app --env stage --shell /bin/bash`,
 	Run: func(cmd *cobra.Command, args []string) {
 		app, _ := cmd.Flags().GetString("app")
 		env, _ := cmd.Flags().GetString("env")
@@ -1089,11 +1097,36 @@ Example:
 }
 
 func init() {
+	Command.AddCommand(ecsDeployCmd)
+	Command.AddCommand(ecsRenderCmd)
+	Command.AddCommand(ecsStatusCmd)
+	Command.AddCommand(ecsWaitCmd)
+	Command.AddCommand(ecsRollbackCmd)
+	Command.AddCommand(ecsDbMigrateCmd)
+	Command.AddCommand(ecsScheduleRunCmd)
+	Command.AddCommand(ecsRunCmd)
+	Command.AddCommand(ecsCleanupCmd)
+	Command.AddCommand(ecsLogsCmd)
+	Command.AddCommand(ecsVarsCmd)
+	Command.AddCommand(ecsSecretsCmd)
+	Command.AddCommand(ecsPortForwardCmd)
+	Command.AddCommand(ecsDbProxyCmd)
+
+	// Persistent flags are inherited by every subcommand.
 	// --app is validated at runtime (required in mono-repo mode, optional in single-repo mode).
-	for _, c := range TopLevelCommands() {
-		c.Flags().StringP("app", "a", "", appUsage)
-		c.Flags().StringP("env", "e", "", envUsage)
-		_ = c.MarkFlagRequired("env")
+	Command.PersistentFlags().StringP("app", "a", "", appUsage)
+	Command.PersistentFlags().StringP("env", "e", "", envUsage)
+	_ = Command.MarkPersistentFlagRequired("env")
+
+	for _, c := range Command.Commands() {
 		addCommandFlags(c)
 	}
+
+	// The moved subcommands stay available under "ops ecs". Cobra prints the
+	// notice on stderr, so output that callers parse on stdout does not change.
+	for _, c := range movedCommands() {
+		c.Deprecated = fmt.Sprintf("use \"ops %s\" instead", c.Name())
+	}
+	ecsDeployCmd.Deprecated = "use \"ops deploy\" instead"
+	ecsSecretsCmd.Deprecated = "use \"ops secrets list\" instead"
 }
