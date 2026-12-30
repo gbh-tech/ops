@@ -373,6 +373,9 @@ ops catalog                            # list the apps and their backends
   `secrets decrypt` accept an app of the werf or the helm backend. With
   `deployment: werf` in the general config, `--app` of `ops logs` and
   `ops restart` is a Kubernetes Deployment and not an app.
+- An app with `deployment = "ecs"` in a repository with another general backend
+  works with `ops deploy`, `ops render` and the operation commands of the ecs
+  backend. For `ops secrets list`, also pass `--deployment ecs`.
 - A command changes one app. Without `--app`, werf and helm use the one release
   of the general config, as in a repository with one app.
 

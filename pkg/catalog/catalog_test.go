@@ -77,7 +77,7 @@ kind = "lambda"
 func TestDiscoverChartApps(t *testing.T) {
 	root := t.TempDir()
 	for dir, body := range map[string]string{
-		"loki":    "[global]\nname = \"loki\"\n",
+		"loki":    "[global.helm]\nchart = \"x\"\n",
 		"gateway": "[global]\nname = \"gateway\"\ndeployment = \"werf\"\n",
 	} {
 		if err := os.MkdirAll(filepath.Join(root, dir, "deploy"), 0o755); err != nil {
@@ -92,7 +92,7 @@ func TestDiscoverChartApps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(units) != 2 || units[0].Kind != "werf" || units[1].Kind != "helm" || units[1].Dockerfile != "" {
+	if len(units) != 2 || units[0].Kind != "werf" || units[1].Kind != "helm" || units[1].ID != "loki" || units[1].Dockerfile != "" {
 		t.Errorf("units = %+v", units)
 	}
 	if _, err := Discover(&config.OpsConfig{AppsDir: root, Deployment: "ecs"}); err == nil {

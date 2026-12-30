@@ -49,8 +49,10 @@ func Discover(cfg *config.OpsConfig) ([]Unit, error) {
 			// helm and werf apps have their images in the chart or in werf.yaml.
 			deployment := cmp.Or(global.Deployment, cfg.DeploymentProvider())
 			hasImage := deployment != "helm" && deployment != "werf"
-			if !hasImage && global.Kind == "" {
-				global.Kind = deployment
+			if !hasImage {
+				global.Name = cmp.Or(global.Name, filepath.Base(appRoot))
+				global.Kind = cmp.Or(global.Kind, deployment)
+				ok = true
 			}
 			if !ok || global.Name == "" || global.Kind == "" {
 				return nil, fmt.Errorf("%s requires global.name and global.kind", configPath)
