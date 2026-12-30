@@ -378,8 +378,9 @@ helm:
   output is not a manifest to apply.
 - ops hides values in a Secret only. A chart that writes a secret value in
   another object, such as a ConfigMap, shows it.
-- ops also hides an error line of helm that has a value of `secrets_files`, but
-  not a value with fewer than 6 characters.
+- ops also hides a line of an error, or of the notes of a chart, that has a value
+  of `secrets_files`. A value with fewer than 6 characters hides a line only when
+  it is in quotes.
 - ops does not use the values of the last release (`--reuse-values`). Before the
   first deployment of a release that exists, put its values in the files.
 - A missing file stops the command. Use `{env}` in at least one file: without

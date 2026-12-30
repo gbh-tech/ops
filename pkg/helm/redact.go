@@ -12,6 +12,7 @@ import (
 )
 
 // minSecretLength keeps values such as "true" or "443" from hiding each line.
+// A shorter value hides a line only when it is in quotes, as in a helm error.
 const minSecretLength = 6
 
 const hiddenLine = "(line hidden: it has a value of helm.secrets_files)\n"
@@ -50,6 +51,9 @@ func secretStrings(content []byte) ([]string, error) {
 		default:
 			s := fmt.Sprint(v)
 			if len(s) < minSecretLength {
+				if s != "" {
+					out = append(out, strconv.Quote(s))
+				}
 				return
 			}
 			add(base64.StdEncoding.EncodeToString([]byte(s)))

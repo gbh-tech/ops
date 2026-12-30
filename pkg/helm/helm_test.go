@@ -233,7 +233,7 @@ func TestHideSecretDataWithADuplicateKey(t *testing.T) {
 func TestRedactWriter(t *testing.T) {
 	t.Parallel()
 
-	secrets, err := secretStrings([]byte("a: {b: ['tok\"en-{{', true]}\nkey: |\n  first-line\n  second-line\nport: 443\n"))
+	secrets, err := secretStrings([]byte("a: {b: ['tok\"en-{{', true]}\nkey: |\n  first-line\n  second-line\nport: 443\nshort: 'x{{'\nempty: ''\n"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,6 +245,8 @@ func TestRedactWriter(t *testing.T) {
 		"raw tok\"en-{{\n",
 		"base64 dG9rImVuLXt7\n",
 		"one line second-line\n",
+		`cannot parse template "x{{": unclosed action` + "\n",
+		`an empty "" value` + "\n",
 		"last",
 	} {
 		if n, err := w.Write([]byte(part)); err != nil || n != len(part) {
@@ -254,7 +256,7 @@ func TestRedactWriter(t *testing.T) {
 	if err := w.Flush(); err != nil {
 		t.Fatal(err)
 	}
-	want := "port 443 is true\n" + strings.Repeat(hiddenLine, 4) + "last"
+	want := "port 443 is true\n" + strings.Repeat(hiddenLine, 5) + "an empty \"\" value\nlast"
 	if out.String() != want {
 		t.Errorf("got:\n%s\nwant:\n%s", out.String(), want)
 	}

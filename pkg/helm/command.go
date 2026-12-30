@@ -109,28 +109,39 @@ func Run(cfg config.HelmConfig, o Options) (err error) {
 	if err != nil {
 		return err
 	}
-	return execHelm(ctx, argv, secrets, o.Command == Render)
+	return execHelm(ctx, argv, secrets, o.Command)
 }
 
-func execHelm(ctx context.Context, argv, secrets []string, hideSecrets bool) error {
+func execHelm(ctx context.Context, argv, secrets []string, command string) error {
 	log.Info("Helm command", "cmd", append([]string{"helm"}, argv...))
 	cmd := exec.CommandContext(ctx, "helm", argv...)
 	cmd.Cancel = func() error { return cmd.Process.Signal(os.Interrupt) }
+	if command != Deploy {
+		// A plugin can hold the output open after helm stops. A deployment has
+		// no limit, because the limit would also stop its rollback.
+		cmd.WaitDelay = 5 * time.Second
+	}
 	cmd.Stdin = os.Stdin
 	// An error of a template can have the value that it could not parse.
 	stderr := &redactWriter{w: os.Stderr, secrets: secrets}
 	cmd.Stderr = stderr
 
 	var manifests bytes.Buffer
-	cmd.Stdout = os.Stdout
-	if hideSecrets {
+	stdout := &redactWriter{w: os.Stdout, secrets: secrets}
+	switch command {
+	case Render:
 		cmd.Stdout = &manifests
+	case Deploy:
+		// The notes of a chart can have a value.
+		cmd.Stdout = stdout
+	default:
+		cmd.Stdout = os.Stdout
 	}
-	err := errors.Join(cmd.Run(), stderr.Flush())
+	err := errors.Join(cmd.Run(), stdout.Flush(), stderr.Flush())
 	if err != nil {
 		return fmt.Errorf("helm %s: %w", argv[0], err)
 	}
-	if !hideSecrets {
+	if command != Render {
 		return nil
 	}
 	hidden, err := hideSecretData(manifests.Bytes())
